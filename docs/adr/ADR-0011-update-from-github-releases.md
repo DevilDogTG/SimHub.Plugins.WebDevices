@@ -53,7 +53,7 @@ would appear at the next start without the user knowing.
   - The first time the page is shown in a SimHub session, if "Check for updates when this page opens" is on. It is
     on by default; the check sends the user's IP address to GitHub.
   - On "Check now".
-  - After a save that changes the channel, if a check already ran in this session, so the notice always matches
+  - When the channel changes, if a check already ran in this session, so the notice always matches
     the setting.
 
   Only the page shows the result.
@@ -87,8 +87,10 @@ would appear at the next start without the user knowing.
 - **Where it shows:**
   - A notice bar above the tabs appears only when there is something to say: an available release with a link to
     its page, Install, then Restart. Failures and "up to date" appear there only after Check now.
-  - The General tab has an UPDATES section with the two settings and Check now. The settings are saved with
-    General's Save.
+  - The General tab has an UPDATES section with the two settings and Check now. The settings take effect and are
+    saved as soon as they change, outside the tab's Save and Revert, as on DevDogs.TruckSimulator's page. They were
+    first saved with General's Save, but then picking Pre-release and clicking Check now checked the saved channel,
+    Stable, and found nothing (owner, 2026-12-10, with 1.4.0-dev.1). Import leaves them as they are.
   - A new major version gets a warning that properties may have been renamed or removed.
 - **State** lives in one object per AppDomain, so a page built again by the plugin instance that a game switch
   creates shows the same state and cannot install twice.

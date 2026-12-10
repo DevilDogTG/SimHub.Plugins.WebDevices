@@ -273,7 +273,7 @@
               </StackPanel>
             </Grid>
 
-            <!-- Updates (docs/adr/ADR-0011): the two settings are saved with this tab's Save; Check now uses the saved channel. -->
+            <!-- Updates (docs/adr/ADR-0011): the two settings save as soon as they change, outside this tab's Save and Revert. -->
             <styles:SHSubSection Title="Updates" Margin="0,16,0,0">
               <Grid>
                 <Grid.ColumnDefinitions>

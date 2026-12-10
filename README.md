@@ -86,13 +86,15 @@ newer version is out, a bar above the tabs says so, with a **What's new** link:
 2. Click **Restart SimHub**. (If your SimHub cannot be restarted by a plugin, the bar says to exit SimHub from its
    icon next to the clock and start it again.)
 
-The **Updates** block on the **General** tab holds the settings, saved with that tab's **Save**:
+The **Updates** block on the **General** tab holds the settings. They apply and are saved as soon as you change them
+(no **Save** needed), and **Import** leaves them as they are:
 - **Check for updates when this page opens**: on by default. The check sends your IP address to GitHub; with it off,
   the page checks only when you click **Check now**.
 - **Update channel**: **Stable** offers releases only. **Pre-release** also offers test builds of the next version
   (`-dev.N`, which can have bugs) and the release that follows them. Neither installs an older version: switching
   back to Stable keeps the pre-release until a newer release is out.
-- **Check now** checks on the saved channel and also reports "up to date" or why a check failed.
+- **Check now** checks on the channel shown and also reports "up to date" or why a check failed. Changing the
+  channel checks again by itself once a check has run.
 
 Nothing is installed without your click. A new major version (2.0.0 after 1.x) can change settings, device addresses
 or properties: the bar asks you to read what's new first.
