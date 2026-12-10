@@ -19,6 +19,7 @@ public partial class SettingsControl : UserControl
     private readonly SettingsEditor _editor;
     private readonly DispatcherTimer _statusTimer;
     private readonly Func<IReadOnlyList<DashboardInfo>> _scanDashboards;
+    private Window? _window;
     private int _lastScan;
 
     /// <summary>
@@ -26,7 +27,10 @@ public partial class SettingsControl : UserControl
     /// </summary>
     /// <param name="editor">The view model.</param>
     /// <param name="refreshStatus">Refreshes the editor's live status; called every second while visible.</param>
-    /// <param name="scanDashboards">Lists SimHub's installed dashboards; called each time the tab is shown.</param>
+    /// <param name="scanDashboards">
+    /// Lists SimHub's installed dashboards; called each time the tab is shown and each time SimHub's window is
+    /// focused again while it is shown.
+    /// </param>
     internal SettingsControl(
         SettingsEditor editor,
         Action<SettingsEditor> refreshStatus,
@@ -43,15 +47,40 @@ public partial class SettingsControl : UserControl
         {
             refreshStatus(_editor);
             _statusTimer.Start();
+            WatchWindow(Window.GetWindow(this));
             RescanDashboards();
         };
-        Unloaded += (_, _) => _statusTimer.Stop();
+        Unloaded += (_, _) =>
+        {
+            _statusTimer.Stop();
+            WatchWindow(null);
+        };
     }
+
+    /// <summary>
+    /// Rescans when the window holding the tab is focused again: Dash Studio is a window of its own, so a dashboard
+    /// made or imported there arrives while this tab stays shown.
+    /// </summary>
+    private void WatchWindow(Window? window)
+    {
+        if (_window is not null)
+        {
+            _window.Activated -= Window_Activated;
+        }
+
+        _window = window;
+        if (_window is not null)
+        {
+            _window.Activated += Window_Activated;
+        }
+    }
+
+    private void Window_Activated(object? sender, EventArgs e) => RescanDashboards();
 
     /// <summary>
     /// Lists SimHub's dashboards again: SimHub builds this tab once, while dashboards can be installed, imported or
     /// made in Dash Studio at any time. The scan reads a few files per dashboard, so it runs off the UI thread; when
-    /// the tab is shown again before a scan ends, only the latest scan's result is used.
+    /// a newer scan starts before one ends, only the newest scan's result is used.
     /// </summary>
     private async void RescanDashboards()
     {
