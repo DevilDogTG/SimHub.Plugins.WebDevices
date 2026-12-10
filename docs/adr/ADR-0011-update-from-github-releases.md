@@ -1,7 +1,7 @@
 # ADR-0011: Update the plugin from its own page, from this repository's GitHub releases
 
 **Date:** 2026-12-10
-**Status:** proposed
+**Status:** accepted (2026-12-10, after 1.4.0-dev.1 found, installed and restarted into 1.4.0-dev.2 from its page in SimHub, and dev.2 into dev.3)
 **Deciders:** DevilDogTG (project owner)
 
 ## Context
