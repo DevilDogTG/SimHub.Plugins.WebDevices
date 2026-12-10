@@ -240,7 +240,8 @@ public class DDWebDevicesPlugin : IPlugin, IDataPlugin, IWPFSettingsV2
 
         return new SettingsControl(
             editor,
-            e => e.RefreshStatus(host.Router.State, host.Server.Status, host.Registry.Snapshot(), host.Router.GetTarget, DateTime.UtcNow));
+            e => e.RefreshStatus(host.Router.State, host.Server.Status, host.Registry.Snapshot(), host.Router.GetTarget, DateTime.UtcNow),
+            SimHubCatalog.Dashboards);
     }
 
     /// <summary>

@@ -546,4 +546,102 @@ public class SettingsEditorTests
         editor.Devices[0].ShowingText.Should().Be("Showing DevDogs Navigation Dash");
         editor.Devices[1].ShowingText.Should().Be("DevDogs Navigation Dash is not ready.");
     }
+
+    [Fact]
+    public void A_new_scan_offers_a_dashboard_installed_while_simhub_runs()
+    {
+        var editor = Create(navigationDash: true);
+        var changed = new List<string?>();
+        editor.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        editor.UpdateDashboards([.. Dashboards, TruckerInformation()]).Should().BeTrue();
+
+        changed.Should().Contain(nameof(SettingsEditor.Choices));
+        editor.Choices.Listed.Select(c => c.Code)
+            .Should().Equal(NavigationDash.Code, "Truck", "Trucker Information", "Clock", "MYTEC C127");
+    }
+
+    [Fact]
+    public void A_stored_dashboard_installed_later_is_no_longer_a_warning()
+    {
+        var settings = Saved();
+        settings.Devices[1].SystemIdleDashboard = "Trucker Information";
+        var editor = Create(settings);
+        editor.Warnings.Should().ContainSingle().Which.Should().Contain("Trucker Information");
+
+        editor.UpdateDashboards([.. Dashboards, TruckerInformation()]);
+
+        editor.Warnings.Should().BeEmpty();
+        editor.Choices.Describe("Trucker Information")!.Availability.Should().Be(DashboardAvailability.Listed);
+        editor.IsDevicesDirty.Should().BeFalse();
+    }
+
+    [Fact]
+    public void A_dashboard_removed_while_simhub_runs_stays_in_its_field_marked_not_installed()
+    {
+        var editor = Create();
+
+        editor.UpdateDashboards(Dashboards.Where(d => d.Code != "Truck").ToList());
+
+        editor.Devices[0].Games[0].Driving.Should().Be("Truck");
+        editor.Choices.Listed.Select(c => c.Code).Should().NotContain("Truck");
+        editor.Choices.Describe("Truck")!.Availability.Should().Be(DashboardAvailability.NotInstalled);
+        editor.Warnings.Should().ContainSingle().Which.Should().Contain("ipad").And.Contain("'Truck'");
+        editor.IsDevicesDirty.Should().BeFalse();
+        editor.ToSettings().Should().BeEquivalentTo(Saved());
+    }
+
+    [Fact]
+    public void A_new_scan_regroups_dashboards_by_their_new_categories()
+    {
+        var editor = Create();
+
+        editor.UpdateDashboards(
+        [
+            new("Clock", "Clock", null, "Truck Simulator", null, Listed: true),
+            Dash("MYTEC C127"),
+            new("Truck", "Truck Dash", "DevilDogTG", "Trucks", null, Listed: true),
+        ]);
+
+        editor.Choices.Listed.Select(c => (c.Category, c.Code)).Should().Equal(
+            ("Truck Simulator", "Clock"),
+            ("Trucks", "Truck"),
+            (DashboardCatalog.Uncategorized, "MYTEC C127"));
+    }
+
+    [Fact]
+    public void A_new_scan_keeps_unsaved_edits_and_the_selected_device()
+    {
+        var editor = Create();
+        var devices = editor.Devices.ToList();
+        editor.SelectedDevice = devices[1];
+        devices[1].SystemIdleDashboard = "MYTEC C127";
+        editor.SwitchDelayMs = 500;
+
+        editor.UpdateDashboards([.. Dashboards, TruckerInformation()]);
+
+        editor.Devices.Should().Equal(devices);
+        editor.SelectedDevice.Should().BeSameAs(devices[1]);
+        devices[1].SystemIdleDashboard.Should().Be("MYTEC C127");
+        editor.SwitchDelayMs.Should().Be(500);
+        editor.IsDevicesDirty.Should().BeTrue();
+        editor.IsGeneralDirty.Should().BeTrue();
+    }
+
+    [Fact]
+    public void A_scan_that_finds_the_same_dashboards_changes_nothing()
+    {
+        var editor = Create();
+        var choices = editor.Choices;
+        var changed = new List<string?>();
+        editor.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        editor.UpdateDashboards(Dashboards.Select(d => d with { }).ToList()).Should().BeFalse();
+
+        editor.Choices.Should().BeSameAs(choices);
+        changed.Should().BeEmpty();
+    }
+
+    private static DashboardInfo TruckerInformation() =>
+        new("Trucker Information", "Trucker Information", "DevilDogTG", "Truck Simulator", null, Listed: true);
 }
