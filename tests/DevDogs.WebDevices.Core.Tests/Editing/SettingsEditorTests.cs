@@ -7,6 +7,7 @@ using DevDogs.WebDevices.Core.Editing;
 using DevDogs.WebDevices.Core.Routing;
 using DevDogs.WebDevices.Core.Server;
 using DevDogs.WebDevices.Core.State;
+using DevDogs.WebDevices.Core.Updates;
 using FluentAssertions;
 using Xunit;
 
@@ -319,6 +320,56 @@ public class SettingsEditorTests
         editor.IsGeneralDirty.Should().BeFalse();
         editor.IsDevicesDirty.Should().BeTrue();
         editor.Devices[0].Name.Should().Be("ipad-left");
+    }
+
+    [Fact]
+    public void Update_settings_are_general_settings()
+    {
+        var editor = Create();
+        editor.CheckForUpdates.Should().BeTrue();
+        editor.UpdateChannel.Should().Be(UpdateChannel.Stable);
+
+        editor.CheckForUpdates = false;
+        editor.UpdateChannel = UpdateChannel.PreRelease;
+
+        editor.IsGeneralDirty.Should().BeTrue();
+        editor.IsDevicesDirty.Should().BeFalse();
+
+        editor.SaveDevicesCommand.CanExecute(null).Should().BeFalse();
+        editor.SaveGeneralCommand.Execute(null);
+
+        var saved = _saved.Should().ContainSingle().Subject;
+        saved.CheckForUpdates.Should().BeFalse();
+        saved.UpdateChannel.Should().Be(UpdateChannel.PreRelease);
+        editor.IsGeneralDirty.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Saving_devices_keeps_the_saved_update_settings()
+    {
+        var editor = Create();
+        editor.UpdateChannel = UpdateChannel.PreRelease;
+        editor.Devices[0].Name = "ipad-left";
+
+        editor.SaveDevicesCommand.Execute(null);
+
+        _saved.Should().ContainSingle().Which.UpdateChannel.Should().Be(UpdateChannel.Stable);
+        editor.UpdateChannel.Should().Be(UpdateChannel.PreRelease);
+        editor.IsGeneralDirty.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Reverting_general_restores_the_update_settings()
+    {
+        var editor = Create();
+        editor.CheckForUpdates = false;
+        editor.UpdateChannel = UpdateChannel.PreRelease;
+
+        editor.RevertGeneralCommand.Execute(null);
+
+        editor.CheckForUpdates.Should().BeTrue();
+        editor.UpdateChannel.Should().Be(UpdateChannel.Stable);
+        editor.IsGeneralDirty.Should().BeFalse();
     }
 
     [Fact]
