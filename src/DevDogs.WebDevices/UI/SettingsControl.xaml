@@ -51,12 +51,13 @@
       <Setter Property="Opacity" Value="0.8" />
       <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
-    <!-- The frame of the update bar above the tabs, as on DevDogs.TruckSimulator's page. -->
+    <!-- The frame of the update bar above the tabs, as on every DevDogs plugin page: SimHub's toggle green at half
+         opacity (simhub-plugin profile, 2026-12-10; was orange #80FFA000). -->
     <Style x:Key="UpdateBarFrame" TargetType="Border">
       <Setter Property="Margin" Value="0,8,0,0" />
       <Setter Property="Padding" Value="10,6" />
       <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="BorderBrush" Value="#80FFA000" />
+      <Setter Property="BorderBrush" Value="#8051D366" />
       <Setter Property="CornerRadius" Value="3" />
     </Style>
   </UserControl.Resources>
