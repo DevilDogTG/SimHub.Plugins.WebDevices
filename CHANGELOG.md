@@ -8,8 +8,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 - **Dashboard pickers** list dashboards added while SimHub runs (installed, imported or made in Dash Studio) as soon
-  as the Web Devices page is shown again; no SimHub restart. Unsaved changes stay, and a dashboard a device uses
-  that was removed stays in its field, marked "not installed".
+  as the Web Devices page is shown again or SimHub's window is back in focus; no SimHub restart. Unsaved changes
+  stay, and a dashboard a device uses that was removed stays in its field, marked "not installed".
 
 ## [1.3.0] - 2026-11-28
 
