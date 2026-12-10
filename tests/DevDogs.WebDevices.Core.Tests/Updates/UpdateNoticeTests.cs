@@ -40,12 +40,12 @@ public class UpdateNoticeTests
     }
 
     [Fact]
-    public void Text_NewMajorVersion_WarnsAboutDashboards()
+    public void Text_NewMajorVersion_WarnsToReadWhatsNew()
     {
         var release = GitHubReleases.Parse(ReleaseJson("v2.0.0"))!;
 
         UpdateNotice.Text(Status(UpdateStage.Available, release: release)).Should().Be(
-            "Version 2.0.0 is available. It renames or removes properties, so dashboards made for this version may need changes.");
+            "Version 2.0.0 is available. A new major version can change settings, device addresses or properties: read what's new before installing.");
     }
 
     [Fact]
@@ -86,10 +86,10 @@ public class UpdateNoticeTests
     }
 
     [Fact]
-    public void Text_PreReleaseOfANewMajorVersion_WarnsAboutDashboards()
+    public void Text_PreReleaseOfANewMajorVersion_WarnsToReadWhatsNew()
     {
         UpdateNotice.Text(Status(UpdateStage.Available, release: PreRelease("v2.0.0-dev.1"), channel: UpdateChannel.PreRelease))
-            .Should().Be("Pre-release 2.0.0-dev.1 is available. It renames or removes properties, so dashboards made for this version may need changes.");
+            .Should().Be("Pre-release 2.0.0-dev.1 is available. A new major version can change settings, device addresses or properties: read what's new before installing.");
     }
 
     [Fact]

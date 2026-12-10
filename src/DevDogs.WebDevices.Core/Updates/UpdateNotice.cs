@@ -1,7 +1,7 @@
 namespace DevDogs.WebDevices.Core.Updates;
 
 /// <summary>
-/// What the plugin page says about updates, under its version line (docs/adr/ADR-0011).
+/// What the plugin page's update bar says (docs/adr/ADR-0011).
 /// </summary>
 public static class UpdateNotice
 {
@@ -22,7 +22,7 @@ public static class UpdateNotice
             UpdateStage.UpToDate when status.Manual => $"You have the latest version ({status.Installed}).",
             UpdateStage.CheckFailed when status.Manual => $"Could not check for updates: {Sentence(status.Error)}",
             UpdateStage.Available => $"{Capitalised(name)} is available."
-                + (status.IsBreaking ? " It renames or removes properties, so dashboards made for this version may need changes." : "")
+                + (status.IsBreaking ? " A new major version can change settings, device addresses or properties: read what's new before installing." : "")
                 + (status.CannotInstallReason is { } reason ? $" It cannot be installed from here ({reason}): download it from the release page." : ""),
             UpdateStage.Installing => $"Installing {name}...",
             UpdateStage.Installed => $"{Capitalised(name)} is installed. Restart SimHub to start using it.",
