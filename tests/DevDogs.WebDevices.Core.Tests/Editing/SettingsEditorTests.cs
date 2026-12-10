@@ -87,43 +87,56 @@ public class SettingsEditorTests
     }
 
     [Fact]
-    public void Starts_clean_and_becomes_dirty_on_edit_and_clean_again_when_undone()
+    public void An_edit_applies_at_once()
     {
         var editor = Create();
         editor.IsDevicesDirty.Should().BeFalse();
 
         editor.Devices[0].SystemIdleDashboard = "Truck";
-        editor.IsDevicesDirty.Should().BeTrue();
 
-        editor.Devices[0].SystemIdleDashboard = "Clock";
+        _saved.Should().ContainSingle().Which.Devices[0].SystemIdleDashboard.Should().Be("Truck");
         editor.IsDevicesDirty.Should().BeFalse();
     }
 
     [Fact]
-    public void Edits_inside_game_rows_mark_the_devices_dirty()
+    public void Edits_inside_game_rows_apply_at_once()
     {
         var editor = Create();
 
         editor.Devices[0].Games[0].GameIdle = "Clock";
 
-        editor.IsDevicesDirty.Should().BeTrue();
+        _saved.Should().ContainSingle().Which.Devices[0].Games[0].GameIdle.Should().Be("Clock");
     }
 
     [Fact]
-    public void Device_and_general_edits_mark_only_their_own_tab_dirty()
+    public void A_device_problem_does_not_hold_back_general_edits()
     {
         var editor = Create();
 
-        editor.Devices[0].HideControls = false;
+        editor.Devices[0].Name = "Bad Name";
+        editor.Port = 9000;
 
+        var saved = _saved.Should().ContainSingle().Subject;
+        saved.Port.Should().Be(9000);
+        saved.Devices[0].Name.Should().Be("ipad", "the devices are not applied while they have a problem");
         editor.IsDevicesDirty.Should().BeTrue();
         editor.IsGeneralDirty.Should().BeFalse();
+    }
 
-        editor.Devices[0].HideControls = true;
-        editor.SwitchDelayMs = 500;
+    [Fact]
+    public void A_general_problem_does_not_hold_back_device_edits()
+    {
+        var editor = Create();
 
-        editor.IsDevicesDirty.Should().BeFalse();
+        editor.Port = 8888;
+        editor.Devices[0].Name = "ipad-left";
+
+        var saved = _saved.Should().ContainSingle().Subject;
+        saved.Devices[0].Name.Should().Be("ipad-left");
+        saved.Port.Should().Be(8890);
+        editor.Port.Should().Be(8888);
         editor.IsGeneralDirty.Should().BeTrue();
+        editor.IsDevicesDirty.Should().BeFalse();
     }
 
     [Fact]
@@ -136,7 +149,8 @@ public class SettingsEditorTests
 
         editor.Devices.Select(d => d.Name).Should().Equal("ipad", "s8", "device-1", "device-2");
         editor.SelectedDevice!.Name.Should().Be("device-2");
-        editor.IsDevicesDirty.Should().BeTrue();
+        _saved.Last().Devices.Select(d => d.Name).Should().Equal("ipad", "s8", "device-1", "device-2");
+        editor.IsDevicesDirty.Should().BeFalse();
     }
 
     [Fact]
@@ -161,6 +175,7 @@ public class SettingsEditorTests
 
         editor.Devices.Select(d => d.Name).Should().Equal("s8");
         editor.SelectedDevice!.Name.Should().Be("s8");
+        _saved.Should().ContainSingle().Which.Devices.Select(d => d.Name).Should().Equal("s8");
     }
 
     [Fact]
@@ -173,14 +188,21 @@ public class SettingsEditorTests
     }
 
     [Fact]
-    public void Invalid_settings_block_saving()
+    public void A_problem_keeps_the_devices_unapplied_until_it_is_fixed()
     {
         var editor = Create();
 
         editor.Devices[0].Name = "Bad Name";
 
         editor.DeviceErrors.Should().ContainSingle().Which.Should().Contain("Bad Name");
-        editor.SaveDevicesCommand.CanExecute(null).Should().BeFalse();
+        editor.IsDevicesDirty.Should().BeTrue();
+        _saved.Should().BeEmpty();
+
+        editor.Devices[0].Name = "ipad-left";
+
+        editor.DeviceErrors.Should().BeEmpty();
+        _saved.Should().ContainSingle().Which.Devices[0].Name.Should().Be("ipad-left");
+        editor.IsDevicesDirty.Should().BeFalse();
     }
 
     [Fact]
@@ -191,7 +213,7 @@ public class SettingsEditorTests
         editor.Port = 8888;
 
         editor.GeneralErrors.Should().ContainSingle();
-        editor.SaveGeneralCommand.CanExecute(null).Should().BeFalse();
+        _saved.Should().BeEmpty();
         editor.DeviceErrors.Should().BeEmpty();
     }
 
@@ -206,7 +228,7 @@ public class SettingsEditorTests
         editor.Port = 8890;
 
         editor.GeneralErrors.Should().BeEmpty();
-        editor.SaveGeneralCommand.CanExecute(null).Should().BeTrue();
+        _saved.Should().ContainSingle().Which.Port.Should().Be(8890);
     }
 
     [Fact]
@@ -220,7 +242,7 @@ public class SettingsEditorTests
     }
 
     [Fact]
-    public void Unknown_dashboards_are_warnings_that_still_allow_saving()
+    public void Unknown_dashboards_are_warnings_that_still_apply()
     {
         var editor = Create();
 
@@ -228,7 +250,7 @@ public class SettingsEditorTests
 
         editor.Warnings.Should().ContainSingle().Which.Should().Contain("Deleted dash").And.Contain("s8");
         editor.DeviceErrors.Should().BeEmpty();
-        editor.SaveDevicesCommand.CanExecute(null).Should().BeTrue();
+        _saved.Should().ContainSingle().Which.Devices[1].SystemIdleDashboard.Should().Be("Deleted dash");
     }
 
     [Fact]
@@ -288,41 +310,6 @@ public class SettingsEditorTests
     }
 
     [Fact]
-    public void Saving_devices_hands_over_the_saved_general_settings_and_keeps_general_edits_unsaved()
-    {
-        var editor = Create();
-        editor.Devices[0].Name = "ipad-left";
-        editor.Port = 9000;
-
-        editor.SaveDevicesCommand.Execute(null);
-
-        var saved = _saved.Should().ContainSingle().Subject;
-        saved.Devices[0].Name.Should().Be("ipad-left");
-        saved.Port.Should().Be(8890);
-        editor.IsDevicesDirty.Should().BeFalse();
-        editor.SaveDevicesCommand.CanExecute(null).Should().BeFalse();
-        editor.IsGeneralDirty.Should().BeTrue();
-        editor.Port.Should().Be(9000);
-    }
-
-    [Fact]
-    public void Saving_general_hands_over_the_saved_devices_and_keeps_device_edits_unsaved()
-    {
-        var editor = Create();
-        editor.Devices[0].Name = "ipad-left";
-        editor.Port = 9000;
-
-        editor.SaveGeneralCommand.Execute(null);
-
-        var saved = _saved.Should().ContainSingle().Subject;
-        saved.Port.Should().Be(9000);
-        saved.Devices[0].Name.Should().Be("ipad");
-        editor.IsGeneralDirty.Should().BeFalse();
-        editor.IsDevicesDirty.Should().BeTrue();
-        editor.Devices[0].Name.Should().Be("ipad-left");
-    }
-
-    [Fact]
     public void Update_settings_save_at_once_and_never_count_as_unsaved()
     {
         var editor = Create();
@@ -354,11 +341,11 @@ public class SettingsEditorTests
     }
 
     [Fact]
-    public void Changing_an_update_setting_keeps_other_edits_unsaved()
+    public void Changing_an_update_setting_keeps_unapplied_edits_unapplied()
     {
         var editor = Create();
-        editor.Port = 9000;
-        editor.Devices[0].Name = "ipad-left";
+        editor.Port = 8888;
+        editor.Devices[0].Name = "Bad Name";
 
         editor.UpdateChannel = UpdateChannel.PreRelease;
 
@@ -366,38 +353,21 @@ public class SettingsEditorTests
         saved.UpdateChannel.Should().Be(UpdateChannel.PreRelease);
         saved.Port.Should().Be(8890);
         saved.Devices[0].Name.Should().Be("ipad");
-        editor.Port.Should().Be(9000);
-        editor.Devices[0].Name.Should().Be("ipad-left");
+        editor.Port.Should().Be(8888);
+        editor.Devices[0].Name.Should().Be("Bad Name");
         editor.IsGeneralDirty.Should().BeTrue();
         editor.IsDevicesDirty.Should().BeTrue();
     }
 
     [Fact]
-    public void Saving_a_tab_keeps_the_update_settings()
+    public void Applying_edits_keeps_the_update_settings()
     {
         var editor = Create();
         editor.UpdateChannel = UpdateChannel.PreRelease;
         editor.Port = 9000;
         editor.Devices[0].Name = "ipad-left";
 
-        editor.SaveGeneralCommand.Execute(null);
-        editor.SaveDevicesCommand.Execute(null);
-
-        _saved.Should().AllSatisfy(s => s.UpdateChannel.Should().Be(UpdateChannel.PreRelease));
-    }
-
-    [Fact]
-    public void Reverting_general_keeps_the_update_settings()
-    {
-        var editor = Create();
-        editor.UpdateChannel = UpdateChannel.PreRelease;
-        editor.Port = 9000;
-
-        editor.RevertGeneralCommand.Execute(null);
-
-        editor.Port.Should().Be(8890);
-        editor.UpdateChannel.Should().Be(UpdateChannel.PreRelease);
-        editor.IsGeneralDirty.Should().BeFalse();
+        _saved.Should().HaveCount(3).And.AllSatisfy(s => s.UpdateChannel.Should().Be(UpdateChannel.PreRelease));
     }
 
     [Fact]
@@ -417,79 +387,21 @@ public class SettingsEditorTests
     }
 
     [Fact]
-    public void Saving_one_tab_then_the_other_saves_both()
-    {
-        var editor = Create();
-        editor.Devices[0].Name = "ipad-left";
-        editor.Port = 9000;
-
-        editor.SaveGeneralCommand.Execute(null);
-        editor.SaveDevicesCommand.Execute(null);
-
-        _saved.Last().Port.Should().Be(9000);
-        _saved.Last().Devices[0].Name.Should().Be("ipad-left");
-        editor.IsDevicesDirty.Should().BeFalse();
-        editor.IsGeneralDirty.Should().BeFalse();
-    }
-
-    [Fact]
-    public void Reverting_devices_keeps_general_edits()
-    {
-        var editor = Create();
-        editor.AddDeviceCommand.Execute(null);
-        editor.Port = 9000;
-
-        editor.RevertDevicesCommand.Execute(null);
-
-        editor.Devices.Select(d => d.Name).Should().Equal("ipad", "s8");
-        editor.IsDevicesDirty.Should().BeFalse();
-        editor.Port.Should().Be(9000);
-        editor.IsGeneralDirty.Should().BeTrue();
-    }
-
-    [Fact]
-    public void Reverting_general_keeps_device_edits()
-    {
-        var editor = Create();
-        editor.AddDeviceCommand.Execute(null);
-        editor.Port = 9000;
-
-        editor.RevertGeneralCommand.Execute(null);
-
-        editor.Port.Should().Be(8890);
-        editor.IsGeneralDirty.Should().BeFalse();
-        editor.Devices.Should().HaveCount(3);
-        editor.IsDevicesDirty.Should().BeTrue();
-    }
-
-    [Fact]
-    public void Reverting_both_tabs_restores_the_last_saved_settings()
-    {
-        var editor = Create();
-        editor.AddDeviceCommand.Execute(null);
-        editor.Port = 9000;
-
-        editor.RevertDevicesCommand.Execute(null);
-        editor.RevertGeneralCommand.Execute(null);
-
-        editor.ToSettings().Should().BeEquivalentTo(Saved());
-    }
-
-    [Fact]
-    public void Export_then_import_restores_the_settings_as_unsaved_changes()
+    public void Export_then_import_restores_and_applies_the_settings()
     {
         var editor = Create();
         var exported = editor.Export();
         editor.Devices.Clear();
+        _saved.Last().Devices.Should().BeEmpty();
 
         editor.Import(exported).Should().BeNull();
 
         editor.ToSettings().Should().BeEquivalentTo(Saved());
-        _saved.Should().BeEmpty("importing does not save by itself");
+        _saved.Last().Should().BeEquivalentTo(Saved());
     }
 
     [Fact]
-    public void Import_leaves_both_tabs_unsaved()
+    public void Import_applies_both_sections()
     {
         var editor = Create();
         var imported = Saved();
@@ -498,7 +410,27 @@ public class SettingsEditorTests
 
         editor.Import(RouterSettingsJson.Serialize(imported)).Should().BeNull();
 
-        editor.IsDevicesDirty.Should().BeTrue();
+        var saved = _saved.Last();
+        saved.Port.Should().Be(9000);
+        saved.Devices.Select(d => d.Name).Should().Equal("ipad");
+        editor.IsDevicesDirty.Should().BeFalse();
+        editor.IsGeneralDirty.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Import_applies_the_section_without_problems()
+    {
+        var editor = Create();
+        var imported = Saved();
+        imported.Port = 8888;
+        imported.Devices[1].Name = "s8-left";
+
+        editor.Import(RouterSettingsJson.Serialize(imported)).Should().BeNull();
+
+        var saved = _saved.Should().ContainSingle().Subject;
+        saved.Devices[1].Name.Should().Be("s8-left");
+        saved.Port.Should().Be(8890);
+        editor.GeneralErrors.Should().ContainSingle();
         editor.IsGeneralDirty.Should().BeTrue();
     }
 
@@ -510,6 +442,7 @@ public class SettingsEditorTests
         editor.Import("not json").Should().NotBeNull();
 
         editor.ToSettings().Should().BeEquivalentTo(Saved());
+        _saved.Should().BeEmpty();
     }
 
     [Fact]
@@ -568,7 +501,7 @@ public class SettingsEditorTests
 
         editor.StateText.Should().Be("No game running");
         editor.Devices[0].StatusText.Should().Be("Never connected");
-        editor.Devices[0].ShowingText.Should().Be("Not saved yet");
+        editor.Devices[0].ShowingText.Should().Be("Not applied yet");
     }
 
     [Fact]
@@ -580,6 +513,7 @@ public class SettingsEditorTests
 
         editor.IsDevicesDirty.Should().BeFalse();
         editor.IsGeneralDirty.Should().BeFalse();
+        _saved.Should().BeEmpty();
     }
 
     [Fact]
@@ -600,9 +534,8 @@ public class SettingsEditorTests
 
         editor.Devices[0].DefaultGameIdle = NavigationDash.Code;
         editor.Devices[1].SystemIdleDashboard = " ";
-        editor.SaveDevicesCommand.Execute(null);
 
-        var saved = _saved.Should().ContainSingle().Subject;
+        var saved = _saved.Last();
         saved.Devices[0].Default.GameIdle.Should().Be(NavigationDash.Code);
         saved.Devices[0].Games[0].Driving.Should().Be(NavigationDash.Code);
         saved.Devices[1].SystemIdleDashboard.Should().BeNull();
@@ -615,13 +548,13 @@ public class SettingsEditorTests
     }
 
     [Fact]
-    public void Using_navigation_dash_without_it_installed_is_a_warning_that_still_allows_saving()
+    public void Using_navigation_dash_without_it_installed_is_a_warning_that_still_applies()
     {
         var editor = Create(WithNavigationDash());
 
         editor.Warnings.Should().ContainSingle().Which.Should().Contain("ipad").And.Contain("DevDogs Navigation Dash is not installed");
         editor.Devices[1].Name = "s8-left";
-        editor.SaveDevicesCommand.CanExecute(null).Should().BeTrue();
+        _saved.Should().ContainSingle().Which.Devices[1].Name.Should().Be("s8-left");
     }
 
     [Fact]
@@ -705,22 +638,23 @@ public class SettingsEditorTests
     }
 
     [Fact]
-    public void A_new_scan_keeps_unsaved_edits_and_the_selected_device()
+    public void A_new_scan_keeps_unapplied_edits_and_the_selected_device()
     {
         var editor = Create();
         var devices = editor.Devices.ToList();
         editor.SelectedDevice = devices[1];
-        devices[1].SystemIdleDashboard = "MYTEC C127";
-        editor.SwitchDelayMs = 500;
+        devices[1].Name = "Bad Name";
+        editor.Port = 8888;
 
         editor.UpdateDashboards([.. Dashboards, TruckerInformation()]);
 
         editor.Devices.Should().Equal(devices);
         editor.SelectedDevice.Should().BeSameAs(devices[1]);
-        devices[1].SystemIdleDashboard.Should().Be("MYTEC C127");
-        editor.SwitchDelayMs.Should().Be(500);
+        devices[1].Name.Should().Be("Bad Name");
+        editor.Port.Should().Be(8888);
         editor.IsDevicesDirty.Should().BeTrue();
         editor.IsGeneralDirty.Should().BeTrue();
+        _saved.Should().BeEmpty();
     }
 
     [Fact]
