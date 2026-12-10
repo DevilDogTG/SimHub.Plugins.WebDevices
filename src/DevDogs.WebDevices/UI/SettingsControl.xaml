@@ -5,9 +5,10 @@
              xmlns:styles="clr-namespace:SimHub.Plugins.Styles;assembly=SimHub.Plugins"
              xmlns:ui="clr-namespace:DevDogs.WebDevices.UI"
              x:Name="Root">
+  <!-- Laid out like DevDogs.TruckSimulator's page (docs/adr/ADR-0012). Every change applies at once: there is no Save. -->
   <UserControl.Resources>
     <BooleanToVisibilityConverter x:Key="Visible" />
-    <!-- Paired buttons (Add/Remove, Export/Import, Save/Revert) share one size. -->
+    <!-- Paired buttons (Add/Remove, Export/Import) share one size. -->
     <sys:Double x:Key="ButtonWidth">110</sys:Double>
     <sys:Double x:Key="ButtonHeight">30</sys:Double>
     <sys:Double x:Key="FieldHeight">28</sys:Double>
@@ -16,6 +17,8 @@
       <Setter Property="Margin" Value="0,0,12,0" />
       <Setter Property="Opacity" Value="0.8" />
     </Style>
+    <!-- Text fields commit when they lose focus or on Enter (SettingsControl.CommitOnEnter), so a half-typed name or
+         port is never applied. -->
     <Style x:Key="Field" TargetType="TextBox">
       <Setter Property="Margin" Value="0,3" />
       <Setter Property="Height" Value="{StaticResource FieldHeight}" />
@@ -35,6 +38,18 @@
         </Setter.Value>
       </Setter>
     </Style>
+    <Style x:Key="Warnings" TargetType="ItemsControl">
+      <Setter Property="ItemTemplate">
+        <Setter.Value>
+          <DataTemplate><TextBlock Text="{Binding}" Foreground="#FFC857" TextWrapping="Wrap" /></DataTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="NotApplied" TargetType="TextBlock">
+      <Setter Property="Margin" Value="0,4,0,0" />
+      <Setter Property="Opacity" Value="0.8" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
     <!-- The frame of the update bar above the tabs, as on DevDogs.TruckSimulator's page. -->
     <Style x:Key="UpdateBarFrame" TargetType="Border">
       <Setter Property="Margin" Value="0,8,0,0" />
@@ -43,33 +58,23 @@
       <Setter Property="BorderBrush" Value="#80FFA000" />
       <Setter Property="CornerRadius" Value="3" />
     </Style>
-    <Style x:Key="Warnings" TargetType="ItemsControl">
-      <Setter Property="ItemTemplate">
-        <Setter.Value>
-          <DataTemplate><TextBlock Text="{Binding}" Foreground="#FFC857" TextWrapping="Wrap" /></DataTemplate>
-        </Setter.Value>
-      </Setter>
-    </Style>
   </UserControl.Resources>
 
-  <ScrollViewer VerticalScrollBarVisibility="Auto">
-    <StackPanel Margin="0,0,8,8">
-
-      <styles:SHSection Title="STATUS">
-        <StackPanel>
-          <TextBlock Text="{Binding ServerText}" />
-          <TextBlock Text="{Binding StateText}" Margin="0,4,0,0" />
-        </StackPanel>
-      </styles:SHSection>
+  <DockPanel Margin="20">
+    <!-- No title of its own: SimHub's page title names the page. Dim lines: the version, the server, the game. -->
+    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+      <TextBlock x:Name="VersionText" Opacity="0.7" />
+      <TextBlock Text="{Binding ServerText}" Opacity="0.7" Margin="0,2,0,0" />
+      <TextBlock Text="{Binding StateText}" Opacity="0.7" Margin="0,2,0,0" />
 
       <!-- Update bar (docs/adr/ADR-0011): shown only when there is something to say; filled by SettingsControl.Updates. -->
       <Border x:Name="UpdateBar" Visibility="Collapsed" Style="{StaticResource UpdateBarFrame}">
         <DockPanel>
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-            <styles:SHButtonPrimary x:Name="InstallButton" Content="Install" Margin="12,0,0,0" Click="InstallButton_Click"
-                                    Width="{StaticResource ButtonWidth}" Height="{StaticResource ButtonHeight}" />
-            <styles:SHButtonSecondary x:Name="RestartButton" Content="Restart SimHub" Margin="12,0,0,0" Click="RestartButton_Click"
-                                      MinWidth="{StaticResource ButtonWidth}" Height="{StaticResource ButtonHeight}" />
+            <styles:SHButtonPrimary x:Name="InstallButton" Content="Install" MinWidth="90" Margin="12,0,0,0"
+                                    Click="InstallButton_Click" />
+            <styles:SHButtonSecondary x:Name="RestartButton" Content="Restart SimHub" MinWidth="90" Margin="12,0,0,0"
+                                      Click="RestartButton_Click" />
           </StackPanel>
           <StackPanel VerticalAlignment="Center">
             <TextBlock x:Name="UpdateText" TextWrapping="Wrap" />
@@ -79,240 +84,296 @@
           </StackPanel>
         </DockPanel>
       </Border>
+    </StackPanel>
 
-      <styles:SHTabControl Margin="0,8,0,0">
+    <styles:SHTabControl>
 
-        <!-- Devices tab -->
-        <styles:SHTabItem Header="Devices">
-          <StackPanel Margin="0,12,0,0">
-            <Grid>
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="260" />
-                <ColumnDefinition Width="16" />
-                <ColumnDefinition Width="*" />
-              </Grid.ColumnDefinitions>
-
-              <!-- Device list -->
-              <DockPanel Grid.Column="0">
-                <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
-                  <styles:SHButtonPrimary Content="Add device" Command="{Binding AddDeviceCommand}"
-                                          Width="{StaticResource ButtonWidth}" Height="{StaticResource ButtonHeight}" />
-                  <styles:SHButtonSecondary Content="Remove" Command="{Binding RemoveDeviceCommand}" Margin="8,0,0,0"
-                                            Width="{StaticResource ButtonWidth}" Height="{StaticResource ButtonHeight}" />
-                </StackPanel>
-                <ListBox ItemsSource="{Binding Devices}" SelectedItem="{Binding SelectedDevice}" MinHeight="200">
-                  <ListBox.ItemTemplate>
-                    <DataTemplate>
-                      <StackPanel Margin="2,4">
-                        <StackPanel Orientation="Horizontal">
-                          <Ellipse Width="9" Height="9" Margin="0,0,8,0" VerticalAlignment="Center">
-                            <Ellipse.Style>
-                              <Style TargetType="Ellipse">
-                                <Setter Property="Fill" Value="Gray" />
-                                <Style.Triggers>
-                                  <DataTrigger Binding="{Binding IsConnected}" Value="True">
-                                    <Setter Property="Fill" Value="LimeGreen" />
-                                  </DataTrigger>
-                                </Style.Triggers>
-                              </Style>
-                            </Ellipse.Style>
-                          </Ellipse>
-                          <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
-                        </StackPanel>
-                        <TextBlock Text="{Binding StatusText}" Opacity="0.7" FontSize="11" Margin="17,2,0,0" />
-                      </StackPanel>
-                    </DataTemplate>
-                  </ListBox.ItemTemplate>
-                </ListBox>
-              </DockPanel>
-
-              <!-- Selected device -->
-              <StackPanel Grid.Column="2" DataContext="{Binding SelectedDevice}">
-                <StackPanel.Style>
-                  <Style TargetType="StackPanel">
-                    <Style.Triggers>
-                      <DataTrigger Binding="{Binding}" Value="{x:Null}">
-                        <Setter Property="Visibility" Value="Collapsed" />
-                      </DataTrigger>
-                    </Style.Triggers>
-                  </Style>
-                </StackPanel.Style>
-
+      <!-- Devices tab. Every tab's page: one column as wide as the tab up to 1200 px, the content 12 px in. -->
+      <styles:SHTabItem Header="Devices">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" MaxWidth="1200" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Margin="12">
                 <Grid>
                   <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="260" />
+                    <ColumnDefinition Width="16" />
                     <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
                   </Grid.ColumnDefinitions>
-                  <Grid.RowDefinitions>
-                    <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
-                  </Grid.RowDefinitions>
 
-                  <TextBlock Grid.Row="0" Style="{StaticResource Label}" Text="Name" />
-                  <TextBox Grid.Row="0" Grid.Column="1" Style="{StaticResource Field}"
-                           Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
+                  <!-- Device list -->
+                  <DockPanel Grid.Column="0">
+                    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
+                      <styles:SHButtonPrimary Content="Add device" Command="{Binding AddDeviceCommand}"
+                                              Width="{StaticResource ButtonWidth}" Height="{StaticResource ButtonHeight}" />
+                      <styles:SHButtonSecondary Content="Remove" Click="RemoveDevice_Click" IsEnabled="{Binding SelectedDevice, Converter={x:Static ui:SettingsControl.NotNull}}" Margin="8,0,0,0"
+                                                Width="{StaticResource ButtonWidth}" Height="{StaticResource ButtonHeight}" />
+                    </StackPanel>
+                    <ListBox ItemsSource="{Binding Devices}" SelectedItem="{Binding SelectedDevice}" MinHeight="200">
+                      <ListBox.ItemTemplate>
+                        <DataTemplate>
+                          <StackPanel Margin="2,4">
+                            <StackPanel Orientation="Horizontal">
+                              <Ellipse Width="9" Height="9" Margin="0,0,8,0" VerticalAlignment="Center">
+                                <Ellipse.Style>
+                                  <Style TargetType="Ellipse">
+                                    <Setter Property="Fill" Value="Gray" />
+                                    <Style.Triggers>
+                                      <DataTrigger Binding="{Binding IsConnected}" Value="True">
+                                        <Setter Property="Fill" Value="LimeGreen" />
+                                      </DataTrigger>
+                                    </Style.Triggers>
+                                  </Style>
+                                </Ellipse.Style>
+                              </Ellipse>
+                              <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding StatusText}" Opacity="0.7" FontSize="11" Margin="17,2,0,0" />
+                          </StackPanel>
+                        </DataTemplate>
+                      </ListBox.ItemTemplate>
+                    </ListBox>
+                  </DockPanel>
 
-                  <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Open on device" />
-                  <TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource Field}" IsReadOnly="True" Text="{Binding Url, Mode=OneWay}" />
-                  <styles:SHButtonSecondary Grid.Row="1" Grid.Column="2" Content="Copy" Margin="8,3,0,3" Click="CopyUrl_Click"
-                                            MinWidth="80" Height="{StaticResource FieldHeight}" />
+                  <!-- Selected device -->
+                  <StackPanel Grid.Column="2" DataContext="{Binding SelectedDevice}">
+                    <StackPanel.Style>
+                      <Style TargetType="StackPanel">
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding}" Value="{x:Null}">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                          </DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </StackPanel.Style>
 
-                  <TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="Now" />
-                  <TextBlock Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,3" VerticalAlignment="Center"
-                             Text="{Binding ShowingText}" />
+                    <Grid>
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                      </Grid.ColumnDefinitions>
+                      <Grid.RowDefinitions>
+                        <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
+                      </Grid.RowDefinitions>
 
-                  <styles:SHToggleCheckbox Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,6"
-                                           Content="Hide SimHub's dashboard controls (Fullscreen / Reload / Back panel shown on each load)" IsChecked="{Binding HideControls}" />
+                      <TextBlock Grid.Row="0" Style="{StaticResource Label}" Text="Name" />
+                      <TextBox Grid.Row="0" Grid.Column="1" Style="{StaticResource Field}"
+                               Text="{Binding Name}" />
+
+                      <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Open on device" />
+                      <TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource Field}" IsReadOnly="True" Text="{Binding Url, Mode=OneWay}" />
+                      <styles:SHButtonSecondary Grid.Row="1" Grid.Column="2" Content="Copy" Margin="8,3,0,3" Click="CopyUrl_Click"
+                                                MinWidth="80" Height="{StaticResource FieldHeight}" />
+
+                      <TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="Now" />
+                      <TextBlock Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,3" VerticalAlignment="Center"
+                                 Text="{Binding ShowingText}" />
+
+                      <styles:SHToggleCheckbox Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,6"
+                                               Content="Hide SimHub's dashboard controls (Fullscreen / Reload / Back panel shown on each load)" IsChecked="{Binding HideControls}" />
+                    </Grid>
+
+                    <styles:SHSubSection Title="When no game is running" Margin="0,12,0,0">
+                      <ui:DashboardPicker Style="{StaticResource Dashboard}" SelectedCode="{Binding SystemIdleDashboard}"
+                                          EmptyText="None: the device shows a message" />
+                    </styles:SHSubSection>
+
+                    <styles:SHSubSection Title="Any other game" Margin="0,8,0,0">
+                      <Grid>
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="Auto" />
+                          <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions><RowDefinition /><RowDefinition /></Grid.RowDefinitions>
+                        <TextBlock Style="{StaticResource Label}" Text="In menus" />
+                        <ui:DashboardPicker Grid.Column="1" Style="{StaticResource Dashboard}" SelectedCode="{Binding DefaultGameIdle}"
+                                            EmptyText="As driving" />
+                        <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Driving" />
+                        <ui:DashboardPicker Grid.Row="1" Grid.Column="1" Style="{StaticResource Dashboard}" SelectedCode="{Binding DefaultDriving}"
+                                            EmptyText="As when no game is running" />
+                      </Grid>
+                    </styles:SHSubSection>
+
+                    <styles:SHSubSection Title="Per game" Margin="0,8,0,0">
+                      <StackPanel>
+                        <Grid Margin="0,0,0,4">
+                          <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="200" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="80" />
+                          </Grid.ColumnDefinitions>
+                          <TextBlock Grid.Column="0" Text="Game" Opacity="0.7" />
+                          <TextBlock Grid.Column="1" Text="In menus" Opacity="0.7" Margin="4,0" />
+                          <TextBlock Grid.Column="2" Text="Driving" Opacity="0.7" Margin="4,0" />
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding Games}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                              <Grid Margin="0,2">
+                                <Grid.ColumnDefinitions>
+                                  <ColumnDefinition Width="200" />
+                                  <ColumnDefinition Width="*" />
+                                  <ColumnDefinition Width="*" />
+                                  <ColumnDefinition Width="80" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding DisplayName}" ToolTip="{Binding GameCode}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <ui:DashboardPicker Grid.Column="1" Style="{StaticResource Dashboard}" Margin="4,0" SelectedCode="{Binding GameIdle}"
+                                                    EmptyText="As any other game" />
+                                <ui:DashboardPicker Grid.Column="2" Style="{StaticResource Dashboard}" Margin="4,0" SelectedCode="{Binding Driving}"
+                                                    EmptyText="As any other game" />
+                                <styles:SHButtonSecondary Grid.Column="3" Content="Remove" Margin="4,0,0,0"
+                                                          Command="{Binding DataContext.RemoveGameCommand, ElementName=Root}" CommandParameter="{Binding}" />
+                              </Grid>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                          <ComboBox Width="260" ItemsSource="{Binding DataContext.Games, ElementName=Root}"
+                                    SelectedItem="{Binding DataContext.SelectedGameToAdd, ElementName=Root}" />
+                          <styles:SHButtonSecondary Content="Add game" Margin="8,0,0,0" Command="{Binding DataContext.AddGameCommand, ElementName=Root}" />
+                          <styles:SHButtonSecondary Content="Add current game" Margin="8,0,0,0" Command="{Binding DataContext.AddCurrentGameCommand, ElementName=Root}" />
+                        </StackPanel>
+                      </StackPanel>
+                    </styles:SHSubSection>
+                  </StackPanel>
                 </Grid>
 
-                <styles:SHSubSection Title="When no game is running" Margin="0,12,0,0">
-                  <ui:DashboardPicker Style="{StaticResource Dashboard}" SelectedCode="{Binding SystemIdleDashboard}"
-                                      EmptyText="None: the device shows a message" />
-                </styles:SHSubSection>
+                <!-- Problems: a device problem keeps the devices' edits from applying until it is fixed. -->
+                <StackPanel Margin="0,16,0,0">
+                  <ItemsControl Style="{StaticResource Errors}" ItemsSource="{Binding DeviceErrors}" />
+                  <TextBlock Style="{StaticResource NotApplied}" Visibility="{Binding IsDevicesDirty, Converter={StaticResource Visible}}"
+                             Text="Not applied until this is fixed: devices keep the settings they have." />
+                  <ItemsControl Style="{StaticResource Warnings}" ItemsSource="{Binding Warnings}" />
+                </StackPanel>
+            </StackPanel>
+          </Grid>
+        </ScrollViewer>
+      </styles:SHTabItem>
 
-                <styles:SHSubSection Title="Any other game" Margin="0,8,0,0">
-                  <Grid>
+      <!-- General tab: foldable SimHub sections; rows have their label in a 248 px column 12 px in, as on
+           DevDogs.TruckSimulator's page. -->
+      <styles:SHTabItem Header="General">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" MaxWidth="1200" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Margin="12">
+              <styles:SHSection Title="GENERAL" ShowSeparator="True" Expandable="True" IsExpanded="True">
+                <StackPanel>
+                  <Grid Margin="12,0,0,0">
                     <Grid.ColumnDefinitions>
-                      <ColumnDefinition Width="Auto" />
+                      <ColumnDefinition Width="248" />
                       <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions><RowDefinition /><RowDefinition /></Grid.RowDefinitions>
-                    <TextBlock Style="{StaticResource Label}" Text="In menus" />
-                    <ui:DashboardPicker Grid.Column="1" Style="{StaticResource Dashboard}" SelectedCode="{Binding DefaultGameIdle}"
-                                        EmptyText="As driving" />
-                    <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Driving" />
-                    <ui:DashboardPicker Grid.Row="1" Grid.Column="1" Style="{StaticResource Dashboard}" SelectedCode="{Binding DefaultDriving}"
-                                        EmptyText="As when no game is running" />
-                  </Grid>
-                </styles:SHSubSection>
+                    <Grid.RowDefinitions>
+                      <RowDefinition Height="40" />
+                      <RowDefinition Height="40" />
+                      <RowDefinition Height="40" />
+                      <RowDefinition Height="40" />
+                      <RowDefinition Height="40" />
+                    </Grid.RowDefinitions>
 
-                <styles:SHSubSection Title="Per game" Margin="0,8,0,0">
-                  <StackPanel>
-                    <Grid Margin="0,0,0,4">
-                      <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="200" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="80" />
-                      </Grid.ColumnDefinitions>
-                      <TextBlock Grid.Column="0" Text="Game" Opacity="0.7" />
-                      <TextBlock Grid.Column="1" Text="In menus" Opacity="0.7" Margin="4,0" />
-                      <TextBlock Grid.Column="2" Text="Driving" Opacity="0.7" Margin="4,0" />
-                    </Grid>
-                    <ItemsControl ItemsSource="{Binding Games}">
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                          <Grid Margin="0,2">
-                            <Grid.ColumnDefinitions>
-                              <ColumnDefinition Width="200" />
-                              <ColumnDefinition Width="*" />
-                              <ColumnDefinition Width="*" />
-                              <ColumnDefinition Width="80" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="{Binding DisplayName}" ToolTip="{Binding GameCode}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                            <ui:DashboardPicker Grid.Column="1" Style="{StaticResource Dashboard}" Margin="4,0" SelectedCode="{Binding GameIdle}"
-                                                EmptyText="As any other game" />
-                            <ui:DashboardPicker Grid.Column="2" Style="{StaticResource Dashboard}" Margin="4,0" SelectedCode="{Binding Driving}"
-                                                EmptyText="As any other game" />
-                            <styles:SHButtonSecondary Grid.Column="3" Content="Remove" Margin="4,0,0,0"
-                                                      Command="{Binding DataContext.RemoveGameCommand, ElementName=Root}" CommandParameter="{Binding}" />
-                          </Grid>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                      <ComboBox Width="260" ItemsSource="{Binding DataContext.Games, ElementName=Root}"
-                                SelectedItem="{Binding DataContext.SelectedGameToAdd, ElementName=Root}" />
-                      <styles:SHButtonSecondary Content="Add game" Margin="8,0,0,0" Command="{Binding DataContext.AddGameCommand, ElementName=Root}" />
-                      <styles:SHButtonSecondary Content="Add current game" Margin="8,0,0,0" Command="{Binding DataContext.AddCurrentGameCommand, ElementName=Root}" />
+                    <TextBlock Grid.Row="0" VerticalAlignment="Center" Text="Device port"
+                               ToolTip="The port devices open (http://&lt;this PC&gt;:&lt;port&gt;/&lt;device&gt;/). Changing it restarts the device server; devices reconnect by themselves only if their address is updated." />
+                    <TextBox Grid.Row="0" Grid.Column="1" Width="120" HorizontalAlignment="Left" Style="{StaticResource Field}"
+                             Text="{Binding Port}" />
+
+                    <TextBlock Grid.Row="1" VerticalAlignment="Center" Text="SimHub web port"
+                               ToolTip="The port of SimHub's own web server, which serves the dashboards (8888 unless changed in SimHub)." />
+                    <TextBox Grid.Row="1" Grid.Column="1" Width="120" HorizontalAlignment="Left" Style="{StaticResource Field}"
+                             Text="{Binding SimHubWebPort}" />
+
+                    <TextBlock Grid.Row="2" VerticalAlignment="Center" Text="Wait before 'no game' (ms)"
+                               ToolTip="How long the game must stay gone before devices switch to their 'no game running' dashboard, so restarting a game does not flash every device." />
+                    <TextBox Grid.Row="2" Grid.Column="1" Width="120" HorizontalAlignment="Left" Style="{StaticResource Field}"
+                             Text="{Binding SystemIdleDelayMs}" />
+
+                    <TextBlock Grid.Row="3" VerticalAlignment="Center" Text="Wait before other switches (ms)"
+                               ToolTip="How long any other new state (menus, driving) must hold before devices switch." />
+                    <TextBox Grid.Row="3" Grid.Column="1" Width="120" HorizontalAlignment="Left" Style="{StaticResource Field}"
+                             Text="{Binding SwitchDelayMs}" />
+
+                    <TextBlock Grid.Row="4" VerticalAlignment="Center" Text="Devices and settings file"
+                               ToolTip="Export writes every device and setting to a file; Import replaces them with a file's (it asks first)." />
+                    <StackPanel Grid.Row="4" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                      <styles:SHButtonSecondary Content="Export…" Click="Export_Click" MinWidth="90" />
+                      <styles:SHButtonSecondary Content="Import…" Margin="12,0,0,0" Click="Import_Click" MinWidth="90" />
                     </StackPanel>
+                  </Grid>
+
+                  <StackPanel Margin="12,8,0,0">
+                    <ItemsControl Style="{StaticResource Errors}" ItemsSource="{Binding GeneralErrors}" />
+                    <TextBlock Style="{StaticResource NotApplied}" Visibility="{Binding IsGeneralDirty, Converter={StaticResource Visible}}"
+                               Text="Not applied until this is fixed: the settings in use stay as they are." />
                   </StackPanel>
-                </styles:SHSubSection>
-              </StackPanel>
-            </Grid>
-
-            <!-- Devices save bar -->
-            <StackPanel Margin="0,16,0,0">
-              <ItemsControl Style="{StaticResource Errors}" ItemsSource="{Binding DeviceErrors}" />
-              <ItemsControl Style="{StaticResource Warnings}" ItemsSource="{Binding Warnings}" />
-              <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                <styles:SHButtonPrimary Content="Save" Command="{Binding SaveDevicesCommand}"
-                                        Width="{StaticResource ButtonWidth}" Height="{StaticResource ButtonHeight}" />
-                <styles:SHButtonSecondary Content="Revert" Margin="8,0,0,0" Command="{Binding RevertDevicesCommand}"
-                                          Width="{StaticResource ButtonWidth}" Height="{StaticResource ButtonHeight}" />
-                <TextBlock Text="Unsaved changes" Margin="12,0,0,0" VerticalAlignment="Center" Opacity="0.8"
-                           Visibility="{Binding IsDevicesDirty, Converter={StaticResource Visible}}" />
-              </StackPanel>
-            </StackPanel>
-          </StackPanel>
-        </styles:SHTabItem>
-
-        <!-- General tab -->
-        <styles:SHTabItem Header="General">
-          <StackPanel Margin="0,12,0,0">
-            <Grid>
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="120" />
-                <ColumnDefinition Width="*" />
-              </Grid.ColumnDefinitions>
-              <Grid.RowDefinitions><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /></Grid.RowDefinitions>
-              <TextBlock Grid.Row="0" Style="{StaticResource Label}" Text="Device port" />
-              <TextBox Grid.Row="0" Grid.Column="1" Style="{StaticResource Field}" Text="{Binding Port, UpdateSourceTrigger=PropertyChanged}" />
-              <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="SimHub web port" />
-              <TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource Field}" Text="{Binding SimHubWebPort, UpdateSourceTrigger=PropertyChanged}" />
-              <TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="Wait before 'no game' (ms)" />
-              <TextBox Grid.Row="2" Grid.Column="1" Style="{StaticResource Field}" Text="{Binding SystemIdleDelayMs, UpdateSourceTrigger=PropertyChanged}" />
-              <TextBlock Grid.Row="3" Style="{StaticResource Label}" Text="Wait before other switches (ms)" />
-              <TextBox Grid.Row="3" Grid.Column="1" Style="{StaticResource Field}" Text="{Binding SwitchDelayMs, UpdateSourceTrigger=PropertyChanged}" />
-              <StackPanel Grid.Row="4" Grid.ColumnSpan="3" Orientation="Horizontal" Margin="0,8,0,0">
-                <styles:SHButtonSecondary Content="Export…" Click="Export_Click"
-                                          Width="{StaticResource ButtonWidth}" Height="{StaticResource ButtonHeight}" />
-                <styles:SHButtonSecondary Content="Import…" Margin="8,0,0,0" Click="Import_Click"
-                                          Width="{StaticResource ButtonWidth}" Height="{StaticResource ButtonHeight}" />
-              </StackPanel>
-            </Grid>
-
-            <!-- Updates (docs/adr/ADR-0011): the two settings save as soon as they change, outside this tab's Save and Revert. -->
-            <styles:SHSubSection Title="Updates" Margin="0,16,0,0">
-              <Grid>
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="Auto" />
-                  <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <Grid.RowDefinitions><RowDefinition /><RowDefinition /><RowDefinition /></Grid.RowDefinitions>
-                <TextBlock Grid.Row="0" Style="{StaticResource Label}" Text="Check for updates when this page opens"
-                           ToolTip="Once per SimHub session. The check asks GitHub for this plugin's releases, which sends GitHub your IP address." />
-                <CheckBox Grid.Row="0" Grid.Column="1" VerticalAlignment="Center" Margin="0,6" IsChecked="{Binding CheckForUpdates}" />
-                <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Update channel"
-                           ToolTip="Stable offers releases only. Pre-release also offers pre-releases (test builds of the next version, which can have bugs) and the release that follows them. Neither installs an older version: after switching back to Stable you keep the pre-release until a newer release is out." />
-                <ComboBox x:Name="UpdateChannelBox" Grid.Row="1" Grid.Column="1" Width="160" HorizontalAlignment="Left" Margin="0,3"
-                          SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding UpdateChannel}" />
-                <StackPanel Grid.Row="2" Grid.ColumnSpan="2" Orientation="Horizontal" Margin="0,8,0,0">
-                  <styles:SHButtonSecondary x:Name="CheckNowButton" Content="Check now" Click="CheckNowButton_Click"
-                                            Width="{StaticResource ButtonWidth}" Height="{StaticResource ButtonHeight}" />
-                  <TextBlock x:Name="VersionText" Margin="12,0,0,0" VerticalAlignment="Center" Opacity="0.8" />
                 </StackPanel>
-              </Grid>
-            </styles:SHSubSection>
+              </styles:SHSection>
 
-            <!-- General save bar -->
-            <StackPanel Margin="0,16,0,0">
-              <ItemsControl Style="{StaticResource Errors}" ItemsSource="{Binding GeneralErrors}" />
-              <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                <styles:SHButtonPrimary Content="Save" Command="{Binding SaveGeneralCommand}"
-                                        Width="{StaticResource ButtonWidth}" Height="{StaticResource ButtonHeight}" />
-                <styles:SHButtonSecondary Content="Revert" Margin="8,0,0,0" Command="{Binding RevertGeneralCommand}"
-                                          Width="{StaticResource ButtonWidth}" Height="{StaticResource ButtonHeight}" />
-                <TextBlock Text="Unsaved changes" Margin="12,0,0,0" VerticalAlignment="Center" Opacity="0.8"
-                           Visibility="{Binding IsGeneralDirty, Converter={StaticResource Visible}}" />
-              </StackPanel>
+              <styles:SHSection Title="UPDATES" ShowSeparator="True" Expandable="True" IsExpanded="True">
+                <StackPanel>
+                  <TextBlock Margin="12,0,0,0" TextWrapping="Wrap" Opacity="0.7"
+                             Text="New versions come from this plugin's releases on GitHub. Checking sends this PC's address to GitHub." />
+
+                  <!-- This plugin's block, titled "Web Devices <version>" from code; the notice is also shown above the tabs
+                       (docs/adr/ADR-0011). The rows on the left, the notice with its buttons on their right. -->
+                  <styles:SHSubSection x:Name="UpdatesBlock">
+                    <Grid>
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                      </Grid.ColumnDefinitions>
+                      <Grid VerticalAlignment="Top">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="248" />
+                          <ColumnDefinition Width="200" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                          <RowDefinition Height="40" />
+                          <RowDefinition Height="40" />
+                        </Grid.RowDefinitions>
+
+                        <TextBlock Grid.Row="0" VerticalAlignment="Center" Text="Check for updates when this page opens"
+                                   ToolTip="Once per SimHub session, looks for a newer release of this plugin on GitHub and shows it here and above the tabs. It is installed only when you click Install." />
+                        <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                          <styles:SHToggleCheckbox VerticalAlignment="Center" IsChecked="{Binding CheckForUpdates}" />
+                          <styles:SHButtonSecondary x:Name="CheckNowButton" Content="Check now" MinWidth="90" Margin="16,0,0,0"
+                                                    Click="CheckNowButton_Click" />
+                        </StackPanel>
+
+                        <TextBlock Grid.Row="1" VerticalAlignment="Center" Text="Update channel"
+                                   ToolTip="Stable offers releases only. Pre-release also offers pre-releases (test builds of the next version, which can have bugs), and the release that follows them. Neither installs an older version: after switching back to Stable you keep the pre-release until a newer release is out." />
+                        <ComboBox x:Name="UpdateChannelBox" Grid.Row="1" Grid.Column="1" Width="200" HorizontalAlignment="Left"
+                                  VerticalAlignment="Center" SelectedValuePath="Value" DisplayMemberPath="Label"
+                                  SelectedValue="{Binding UpdateChannel}" />
+                      </Grid>
+
+                      <StackPanel x:Name="BlockNoticePanel" Grid.Column="1" Visibility="Collapsed" Margin="24,0,0,0"
+                                  VerticalAlignment="Center">
+                        <TextBlock x:Name="BlockUpdateText" TextWrapping="Wrap" />
+                        <WrapPanel x:Name="BlockButtons" Margin="0,8,0,0">
+                          <styles:SHButtonPrimary x:Name="BlockInstallButton" Content="Install" MinWidth="90" Margin="0,0,12,0"
+                                                  Click="InstallButton_Click" />
+                          <styles:SHButtonSecondary x:Name="BlockRestartButton" Content="Restart SimHub" MinWidth="90" Margin="0,0,12,0"
+                                                    Click="RestartButton_Click" />
+                          <TextBlock x:Name="BlockReleaseLinkBlock" VerticalAlignment="Center">
+                            <Hyperlink Click="ReleaseLink_Click"><Run x:Name="BlockReleaseLinkText" Text="What's new" /></Hyperlink>
+                          </TextBlock>
+                        </WrapPanel>
+                      </StackPanel>
+                    </Grid>
+                  </styles:SHSubSection>
+                </StackPanel>
+              </styles:SHSection>
             </StackPanel>
-          </StackPanel>
-        </styles:SHTabItem>
+          </Grid>
+        </ScrollViewer>
+      </styles:SHTabItem>
 
-      </styles:SHTabControl>
-
-    </StackPanel>
-  </ScrollViewer>
+    </styles:SHTabControl>
+  </DockPanel>
 </UserControl>

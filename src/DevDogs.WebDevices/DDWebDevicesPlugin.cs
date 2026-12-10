@@ -255,7 +255,7 @@ public class DDWebDevicesPlugin : IPlugin, IDataPlugin, IWPFSettingsV2
             editor,
             e => e.RefreshStatus(host.Router.State, host.Server.Status, host.Registry.Snapshot(), host.Router.GetTarget, DateTime.UtcNow),
             SimHubCatalog.Dashboards,
-            new PageUpdates(SharedUpdater.Value, () => Settings, RestartSimHub));
+            new PageUpdates(InformationalVersion, SharedUpdater.Value, () => Settings, RestartSimHub));
         return control;
     }
 

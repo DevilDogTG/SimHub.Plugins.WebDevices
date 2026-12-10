@@ -44,8 +44,9 @@ Option B, with DevDogs.TruckSimulator's layout for the page frame and the Genera
 - **Devices tab:** keeps its device list and editor, inside that frame.
 - **General tab:**
   - It holds two foldable SimHub sections, GENERAL and UPDATES. Their rows follow DevDogs.TruckSimulator's: the
-    label in a 248 px column, 12 px in, so 260 px from the section's edge; rows 40 px high; number boxes for ports
-    and delays; switches for on/off.
+    label in a 248 px column, 12 px in, so 260 px from the section's edge; rows 40 px high; switches for on/off.
+    Ports and delays are text fields, not SimHub's number boxes: those (MahApps 1.5) change their value on each
+    keystroke, so typing port 20000 would apply 2000 on the way.
   - UPDATES opens with a dim line about where versions come from. Under it is a block titled "Web Devices
     <version>", with its settings on the left and the notice, Install, Restart SimHub and What's new on the right.
   - The sections fold, but their state is not saved: DevDogs.TruckSimulator saves it in its settings, and here
