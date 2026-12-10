@@ -1,7 +1,7 @@
 # ADR-0012: Lay the page out like DevDogs.TruckSimulator's, and apply settings as they change
 
 **Date:** 2026-12-10
-**Status:** proposed
+**Status:** accepted (2026-12-10, after the owner checked the new layout and the Devices tab in 1.4.0-dev.3)
 **Deciders:** DevilDogTG (project owner)
 
 ## Context
