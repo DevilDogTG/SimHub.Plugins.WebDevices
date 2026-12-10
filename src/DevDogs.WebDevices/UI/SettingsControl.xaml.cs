@@ -1,9 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Input;
 using System.Windows.Threading;
 using DevDogs.WebDevices.Core.Editing;
 using Microsoft.Win32;
@@ -11,12 +14,16 @@ using Microsoft.Win32;
 namespace DevDogs.WebDevices.UI;
 
 /// <summary>
-/// The "Web Devices" settings tab. All logic lives in <see cref="SettingsEditor"/>; this only adds what
-/// needs WPF: file dialogs, the clipboard, the live-status timer, the dashboard scan each time the tab shows, and the
-/// update bar (SettingsControl.Updates.cs).
+/// The "Web Devices" settings tab, laid out like DevDogs.TruckSimulator's (docs/adr/ADR-0012). All logic lives in
+/// <see cref="SettingsEditor"/>, which applies each change at once; this only adds what needs WPF: file dialogs, the
+/// clipboard, confirmations, committing text on Enter, the live-status timer, the dashboard scan each time the tab
+/// shows, and the update bar and block (SettingsControl.Updates.cs).
 /// </summary>
 public partial class SettingsControl : UserControl
 {
+    /// <summary>Gets a converter that turns any value into whether it is set, for buttons that need a selection.</summary>
+    public static IValueConverter NotNull { get; } = new NotNullConverter();
+
     private readonly SettingsEditor _editor;
     private readonly DispatcherTimer _statusTimer;
     private readonly Func<IReadOnlyList<DashboardInfo>> _scanDashboards;
@@ -45,6 +52,7 @@ public partial class SettingsControl : UserControl
         DataContext = editor;
         InitializeComponent();
         InitializeUpdates();
+        AddHandler(KeyDownEvent, new KeyEventHandler(CommitOnEnter));
 
         _statusTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _statusTimer.Tick += (_, _) => refreshStatus(_editor);
@@ -110,6 +118,39 @@ public partial class SettingsControl : UserControl
         }
     }
 
+    /// <summary>
+    /// Enter commits the text field it is pressed in, as leaving the field does: text fields apply only then, so a
+    /// half-typed device name or port is never applied (docs/adr/ADR-0012). Controls that use Enter themselves (the
+    /// dashboard picker's search) handle it first.
+    /// </summary>
+    private static void CommitOnEnter(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && e.OriginalSource is TextBox { AcceptsReturn: false } box)
+        {
+            box.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
+        }
+    }
+
+    /// <summary>Removes the selected device after asking: the change applies at once and there is no Revert.</summary>
+    private void RemoveDevice_Click(object sender, RoutedEventArgs e)
+    {
+        if (_editor.SelectedDevice is not { } device)
+        {
+            return;
+        }
+
+        var answer = MessageBox.Show(
+            $"Remove device '{device.Name}'? Its address stops working and its dashboards are forgotten.",
+            "Remove device",
+            MessageBoxButton.OKCancel,
+            MessageBoxImage.Question,
+            MessageBoxResult.Cancel);
+        if (answer == MessageBoxResult.OK)
+        {
+            _editor.RemoveDeviceCommand.Execute(null);
+        }
+    }
+
     private void CopyUrl_Click(object sender, RoutedEventArgs e)
     {
         if (_editor.SelectedDevice is { } device)
@@ -139,10 +180,31 @@ public partial class SettingsControl : UserControl
             return;
         }
 
+        var answer = MessageBox.Show(
+            "Replace every device and general setting with the file's? The change applies at once. Update settings stay as they are.",
+            "Import",
+            MessageBoxButton.OKCancel,
+            MessageBoxImage.Question,
+            MessageBoxResult.Cancel);
+        if (answer != MessageBoxResult.OK)
+        {
+            return;
+        }
+
         var problem = _editor.Import(File.ReadAllText(dialog.FileName));
         if (problem is not null)
         {
             MessageBox.Show(problem, "Import failed", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
+}
+
+/// <summary>Turns a value into whether it is set.</summary>
+internal sealed class NotNullConverter : IValueConverter
+{
+    /// <inheritdoc />
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value is not null;
+
+    /// <inheritdoc />
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
 }

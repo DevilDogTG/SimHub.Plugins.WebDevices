@@ -11,17 +11,20 @@ namespace DevDogs.WebDevices.UI;
 /// <summary>
 /// What the page needs to check for and install updates (docs/adr/ADR-0011).
 /// </summary>
+/// <param name="Version">The running version, for example <c>1.4.0-dev.2</c>.</param>
 /// <param name="Updater">The session's updater, or <see langword="null"/> when the plugin's version or folder is unknown.</param>
-/// <param name="Saved">Returns the settings in effect; the update settings count once saved.</param>
+/// <param name="Saved">Returns the settings in effect.</param>
 /// <param name="Restart">Asks SimHub to restart; <see langword="false"/> when this SimHub cannot be asked.</param>
 internal sealed record PageUpdates(
+    string Version,
     Updater? Updater,
     Func<RouterSettings> Saved,
     Func<bool> Restart);
 
 /// <summary>
-/// The update bar above the tabs and the Updates block on the General tab (docs/adr/ADR-0011). The updater lives for
-/// the whole SimHub session and reports from any thread; this page follows it while it is shown.
+/// The update bar above the tabs and the Updates block on the General tab (docs/adr/ADR-0011), as on
+/// DevDogs.TruckSimulator's page (ADR-0012): both show the same notice and buttons. The updater lives for the whole
+/// SimHub session and reports from any thread; this page follows it while it is shown.
 /// </summary>
 public partial class SettingsControl
 {
@@ -48,8 +51,13 @@ public partial class SettingsControl
         }
     }
 
-    /// <summary>Fills the channel box; called once, from the constructor.</summary>
-    private void InitializeUpdates() => UpdateChannelBox.ItemsSource = ChannelOptions;
+    /// <summary>Fills the version line, the block's title and the channel box; called once, from the constructor.</summary>
+    private void InitializeUpdates()
+    {
+        VersionText.Text = "Version " + _updates.Version;
+        UpdatesBlock.Title = "Web Devices " + _updates.Version;
+        UpdateChannelBox.ItemsSource = ChannelOptions;
+    }
 
     /// <summary>Follows the updater while the page is shown, and checks the first time it is shown in the session.</summary>
     private void AttachUpdates()
@@ -79,34 +87,52 @@ public partial class SettingsControl
     /// <summary>Shows the updater's new status; it may change on any thread.</summary>
     private void Updater_StatusChanged(object? sender, EventArgs e) => Dispatcher.BeginInvoke(new Action(ShowUpdate));
 
-    /// <summary>Shows the update bar with the buttons and link that fit the status, and the Updates block's buttons.</summary>
+    /// <summary>
+    /// Shows the notice, with the buttons and link that fit the status, on the bar above the tabs and in the Updates
+    /// block, as DevDogs.TruckSimulator's page does.
+    /// </summary>
     private void ShowUpdate()
     {
         if (_updates.Updater is not { } updater)
         {
             UpdateBar.Visibility = Visibility.Collapsed;
+            BlockUpdateText.Text = "Updates cannot be checked from here (this build's version or folder is unknown).";
+            BlockNoticePanel.Visibility = Visibility.Visible;
+            BlockButtons.Visibility = Visibility.Collapsed;
             CheckNowButton.IsEnabled = false;
-            VersionText.Text = "Update checks are off: this build's version is unknown.";
             return;
         }
 
         var status = updater.Status;
-        VersionText.Text = $"This version: {status.Installed}";
         var text = status.Stage == UpdateStage.Installed && _restartNotice is not null ? _restartNotice : UpdateNotice.Text(status);
-        UpdateBar.Visibility = text is null ? Visibility.Collapsed : Visibility.Visible;
+        var shown = text is null ? Visibility.Collapsed : Visibility.Visible;
+        UpdateBar.Visibility = shown;
+        BlockNoticePanel.Visibility = shown;
         UpdateText.Text = text ?? "";
+        BlockUpdateText.Text = text ?? "";
 
         var installable = status.Stage is UpdateStage.Available or UpdateStage.InstallFailed && status.CannotInstallReason is null;
-        InstallButton.Visibility = installable ? Visibility.Visible : Visibility.Collapsed;
-        InstallButton.Content = status.Stage == UpdateStage.InstallFailed ? "Try again" : "Install";
-        RestartButton.Visibility = status.Stage == UpdateStage.Installed ? Visibility.Visible : Visibility.Collapsed;
+        var install = installable ? Visibility.Visible : Visibility.Collapsed;
+        var installText = status.Stage == UpdateStage.InstallFailed ? "Try again" : "Install";
+        var restart = status.Stage == UpdateStage.Installed ? Visibility.Visible : Visibility.Collapsed;
+        InstallButton.Visibility = install;
+        BlockInstallButton.Visibility = install;
+        InstallButton.Content = installText;
+        BlockInstallButton.Content = installText;
+        RestartButton.Visibility = restart;
+        BlockRestartButton.Visibility = restart;
         RestartButton.IsEnabled = _restartNotice is null;
+        BlockRestartButton.IsEnabled = _restartNotice is null;
 
-        ReleaseLinkBlock.Visibility = status.Release?.PageUrl is not null
-            && status.Stage is UpdateStage.Available or UpdateStage.Installing or UpdateStage.Installed or UpdateStage.InstallFailed
-                ? Visibility.Visible
-                : Visibility.Collapsed;
-        ReleaseLinkText.Text = status.Stage == UpdateStage.InstallFailed || status.CannotInstallReason is not null ? "Release page" : "What's new";
+        var showLink = status.Release?.PageUrl is not null
+            && status.Stage is UpdateStage.Available or UpdateStage.Installing or UpdateStage.Installed or UpdateStage.InstallFailed;
+        var link = showLink ? Visibility.Visible : Visibility.Collapsed;
+        var linkText = status.Stage == UpdateStage.InstallFailed || status.CannotInstallReason is not null ? "Release page" : "What's new";
+        ReleaseLinkBlock.Visibility = link;
+        BlockReleaseLinkBlock.Visibility = link;
+        ReleaseLinkText.Text = linkText;
+        BlockReleaseLinkText.Text = linkText;
+        BlockButtons.Visibility = installable || showLink || status.Stage == UpdateStage.Installed ? Visibility.Visible : Visibility.Collapsed;
 
         CheckNowButton.IsEnabled = status.Stage is not (UpdateStage.Checking or UpdateStage.Installing or UpdateStage.Installed);
     }
