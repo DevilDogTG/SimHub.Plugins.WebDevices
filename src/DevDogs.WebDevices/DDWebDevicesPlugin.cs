@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Windows.Controls;
 using System.Windows.Media;
 using DevDogs.WebDevices.Core.Config;
@@ -8,6 +10,7 @@ using DevDogs.WebDevices.Core.Editing;
 using DevDogs.WebDevices.Core.Hosting;
 using DevDogs.WebDevices.Core.Routing;
 using DevDogs.WebDevices.Core.State;
+using DevDogs.WebDevices.Core.Updates;
 using DevDogs.WebDevices.UI;
 using GameReaderCommon;
 using SimHub.Plugins;
@@ -45,6 +48,13 @@ public class DDWebDevicesPlugin : IPlugin, IDataPlugin, IWPFSettingsV2
     /// period only matters if the plugin is ended without a successor; on SimHub exit the process ends anyway.
     /// </summary>
     private static readonly SharedInstance<RouterHost> SharedHost = new(TimeSpan.FromSeconds(10));
+
+    /// <summary>
+    /// The update check and install (docs/adr/ADR-0011), one for the whole SimHub session: the plugin instance a game
+    /// switch creates, and the page it builds, see the same state and cannot install twice. <see langword="null"/> when
+    /// the plugin's version or folder is unknown.
+    /// </summary>
+    private static readonly Lazy<Updater?> SharedUpdater = new(CreateUpdater);
 
     private RouterHost _host = null!; // assigned in Init, which SimHub calls before any other member
 
@@ -85,6 +95,7 @@ public class DDWebDevicesPlugin : IPlugin, IDataPlugin, IWPFSettingsV2
     /// <param name="pluginManager">The SimHub plugin manager.</param>
     public void Init(PluginManager pluginManager)
     {
+        RemoveUpdateLeftovers();
         CarryOverPreviousSettings(pluginManager);
         Settings = this.ReadCommonSettings(SettingsKey, () => new RouterSettings());
         foreach (var problem in RouterSettingsValidator.Validate(Settings))
@@ -107,7 +118,7 @@ public class DDWebDevicesPlugin : IPlugin, IDataPlugin, IWPFSettingsV2
         _host.Configure(Settings, SimHubCatalog.WebPorts());
 
         SimHub.Logging.Current.Info(
-            $"{LogPrefix}Loaded with {Settings.Devices.Count} device(s){(reused ? "; server kept running" : "")}.");
+            $"{LogPrefix}{InformationalVersion} loaded with {Settings.Devices.Count} device(s){(reused ? "; server kept running" : "")}.");
     }
 
     /// <summary>
@@ -222,6 +233,7 @@ public class DDWebDevicesPlugin : IPlugin, IDataPlugin, IWPFSettingsV2
     {
         var host = _host;
         var simHubPorts = SimHubCatalog.WebPorts();
+        SettingsControl? control = null;
         var editor = new SettingsEditor(
             Settings,
             SimHubCatalog.Dashboards(),
@@ -234,14 +246,17 @@ public class DDWebDevicesPlugin : IPlugin, IDataPlugin, IWPFSettingsV2
                 Settings = settings;
                 var status = host.Configure(settings, simHubPorts);
                 SimHub.Logging.Current.Info($"{LogPrefix}Settings saved: {settings.Devices.Count} device(s). {status.Message}");
+                control?.SettingsSaved(settings);
             },
             simHubPorts,
             ReadNavigationDash(pluginManager).Installed);
 
-        return new SettingsControl(
+        control = new SettingsControl(
             editor,
             e => e.RefreshStatus(host.Router.State, host.Server.Status, host.Registry.Snapshot(), host.Router.GetTarget, DateTime.UtcNow),
-            SimHubCatalog.Dashboards);
+            SimHubCatalog.Dashboards,
+            new PageUpdates(SharedUpdater.Value, () => Settings, RestartSimHub));
+        return control;
     }
 
     /// <summary>
@@ -254,4 +269,110 @@ public class DDWebDevicesPlugin : IPlugin, IDataPlugin, IWPFSettingsV2
     {
         SharedHost.Release();
     }
+
+    /// <summary>
+    /// Gets the version including any pre-release suffix, for example <c>1.4.0-dev.1</c>.
+    /// </summary>
+    private static string InformationalVersion =>
+        typeof(DDWebDevicesPlugin).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]
+        ?? "unknown";
+
+    /// <summary>
+    /// Gets the folder SimHub loaded this plugin from (its install folder), where updates replace the plugin files.
+    /// </summary>
+    private static string PluginFolder => Path.GetDirectoryName(typeof(DDWebDevicesPlugin).Assembly.Location) ?? "";
+
+    /// <summary>
+    /// Creates the shared updater and logs what it finds and does.
+    /// </summary>
+    /// <returns>The updater, or <see langword="null"/> when the plugin's version or folder is unknown.</returns>
+    private static Updater? CreateUpdater()
+    {
+        if (!SemanticVersion.TryParse(InformationalVersion, out var installed))
+        {
+            SimHub.Logging.Current.Warn($"{LogPrefix}Version '{InformationalVersion}' is not X.Y.Z; update checks are off.");
+            return null;
+        }
+
+        if (PluginFolder.Length == 0)
+        {
+            SimHub.Logging.Current.Warn($"{LogPrefix}The plugin's folder is unknown; update checks are off.");
+            return null;
+        }
+
+        var updater = Updater.ForGitHub(installed!, PluginFolder);
+        var logged = (UpdateStage.Idle, UpdateChannel.Stable);
+        updater.StatusChanged += (_, _) =>
+        {
+            var status = updater.Status;
+            if ((status.Stage, status.Channel) == logged || status.Stage is UpdateStage.Checking or UpdateStage.Installing)
+            {
+                return;
+            }
+
+            logged = (status.Stage, status.Channel);
+            var message = $"{LogPrefix}Update ({status.Channel}): {status.Stage}"
+                + (status.Release is { } release ? $" {release.Version}" : "")
+                + (status.Error is { } error ? $": {error}" : "");
+            if (status.Stage is UpdateStage.CheckFailed or UpdateStage.InstallFailed)
+            {
+                SimHub.Logging.Current.Warn(message);
+            }
+            else
+            {
+                SimHub.Logging.Current.Info(message);
+            }
+        };
+        return updater;
+    }
+
+    /// <summary>
+    /// Deletes the plugin files an earlier update replaced (docs/adr/ADR-0011). One SimHub still has loaded (a game
+    /// switch after an install, before the restart) stays for the next start.
+    /// </summary>
+    private static void RemoveUpdateLeftovers()
+    {
+        if (PluginFolder.Length == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            var removed = PluginFileSwap.RemoveLeftovers(PluginFolder);
+            if (removed > 0)
+            {
+                SimHub.Logging.Current.Info($"{LogPrefix}Removed {removed} file(s) the last update replaced.");
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            SimHub.Logging.Current.Warn($"{LogPrefix}Could not look for files the last update replaced: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Asks SimHub to exit and start again, so it loads the plugin files an update installed.
+    /// </summary>
+    /// <returns><see langword="false"/> when this SimHub has no way for a plugin to restart it.</returns>
+    private bool RestartSimHub()
+    {
+        try
+        {
+            RequestRestart(PluginManager);
+            return true;
+        }
+        catch (MissingMethodException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Calls <c>PluginManager.RequestApplicationExit(true)</c>. Kept in its own method so that a SimHub without it fails
+    /// with <see cref="MissingMethodException"/> when this method is compiled, which <see cref="RestartSimHub"/> catches.
+    /// </summary>
+    /// <param name="pluginManager">The SimHub plugin manager.</param>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void RequestRestart(PluginManager pluginManager) => pluginManager.RequestApplicationExit(true);
 }
