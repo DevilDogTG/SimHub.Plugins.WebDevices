@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-10
+
+Upgrading from 1.3.x: close SimHub and copy the two DLLs from the zip into the SimHub folder, as before. Later versions
+install from the plugin page. Devices, settings and URLs are unchanged; the page no longer has **Save** buttons, since
+every change applies at once.
+
 ### Added
 - **Updates from the plugin page:** the Web Devices page checks this plugin's GitHub releases the first time it opens
   in a SimHub session. When a newer version is out, a bar above the tabs offers **Install** (download checked against
@@ -92,7 +98,8 @@ First public release (1.0.x were local test builds).
 - Developer tools: dev install script, release package script and a dev host for testing the device page
   without a game.
 
-[Unreleased]: https://github.com/DevilDogTG/SimHub.Plugins.WebDevices/compare/v1.3.1...HEAD
+[Unreleased]: https://github.com/DevilDogTG/SimHub.Plugins.WebDevices/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/DevilDogTG/SimHub.Plugins.WebDevices/releases/tag/v1.4.0
 [1.3.1]: https://github.com/DevilDogTG/SimHub.Plugins.WebDevices/releases/tag/v1.3.1
 [1.3.0]: https://github.com/DevilDogTG/SimHub.Plugins.WebDevices/releases/tag/v1.3.0
 [1.2.0]: https://github.com/DevilDogTG/SimHub.Plugins.WebDevices/releases/tag/v1.2.0
