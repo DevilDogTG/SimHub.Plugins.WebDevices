@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
@@ -10,21 +12,28 @@ namespace DevDogs.WebDevices.UI;
 
 /// <summary>
 /// The "Web Devices" settings tab. All logic lives in <see cref="SettingsEditor"/>; this only adds what
-/// needs WPF: file dialogs, the clipboard and the live-status timer.
+/// needs WPF: file dialogs, the clipboard, the live-status timer and the dashboard scan each time the tab shows.
 /// </summary>
 public partial class SettingsControl : UserControl
 {
     private readonly SettingsEditor _editor;
     private readonly DispatcherTimer _statusTimer;
+    private readonly Func<IReadOnlyList<DashboardInfo>> _scanDashboards;
+    private int _lastScan;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SettingsControl"/> class.
     /// </summary>
     /// <param name="editor">The view model.</param>
     /// <param name="refreshStatus">Refreshes the editor's live status; called every second while visible.</param>
-    internal SettingsControl(SettingsEditor editor, Action<SettingsEditor> refreshStatus)
+    /// <param name="scanDashboards">Lists SimHub's installed dashboards; called each time the tab is shown.</param>
+    internal SettingsControl(
+        SettingsEditor editor,
+        Action<SettingsEditor> refreshStatus,
+        Func<IReadOnlyList<DashboardInfo>> scanDashboards)
     {
         _editor = editor;
+        _scanDashboards = scanDashboards;
         DataContext = editor;
         InitializeComponent();
 
@@ -34,8 +43,35 @@ public partial class SettingsControl : UserControl
         {
             refreshStatus(_editor);
             _statusTimer.Start();
+            RescanDashboards();
         };
         Unloaded += (_, _) => _statusTimer.Stop();
+    }
+
+    /// <summary>
+    /// Lists SimHub's dashboards again: SimHub builds this tab once, while dashboards can be installed, imported or
+    /// made in Dash Studio at any time. The scan reads a few files per dashboard, so it runs off the UI thread; when
+    /// the tab is shown again before a scan ends, only the latest scan's result is used.
+    /// </summary>
+    private async void RescanDashboards()
+    {
+        var scan = ++_lastScan;
+        IReadOnlyList<DashboardInfo> dashboards;
+        try
+        {
+            dashboards = await Task.Run(_scanDashboards);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The pickers keep the list they had.
+            SimHub.Logging.Current.Warn("[WebDevices] Could not list SimHub's dashboards again: " + ex.Message);
+            return;
+        }
+
+        if (scan == _lastScan)
+        {
+            _editor.UpdateDashboards(dashboards);
+        }
     }
 
     private void CopyUrl_Click(object sender, RoutedEventArgs e)

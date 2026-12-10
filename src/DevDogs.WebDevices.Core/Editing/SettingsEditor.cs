@@ -25,6 +25,8 @@ public sealed class SettingsEditor : ObservableObject
     private readonly SimHubPorts? _simHubPorts;
     private readonly Dictionary<string, string> _gameNames;
     private readonly bool _navigationDashInstalled;
+    private IReadOnlyList<DashboardInfo> _dashboards;
+    private DashboardChoices _choices;
     private RouterSettings _saved;
     private string _savedJson;
     private bool _loading;
@@ -65,7 +67,8 @@ public sealed class SettingsEditor : ObservableObject
         SimHubPorts? simHubPorts = null,
         bool navigationDashInstalled = false)
     {
-        Choices = new DashboardChoices(dashboards, navigationDashInstalled);
+        _dashboards = dashboards;
+        _choices = new DashboardChoices(dashboards, navigationDashInstalled);
         _navigationDashInstalled = navigationDashInstalled;
         Games = games;
         _currentGame = currentGame;
@@ -94,8 +97,15 @@ public sealed class SettingsEditor : ObservableObject
         Load(() => LoadAll(saved));
     }
 
-    /// <summary>Gets what the dashboard pickers offer, and how they show a stored value.</summary>
-    public DashboardChoices Choices { get; }
+    /// <summary>
+    /// Gets what the dashboard pickers offer, and how they show a stored value. Replaced by
+    /// <see cref="UpdateDashboards"/>.
+    /// </summary>
+    public DashboardChoices Choices
+    {
+        get => _choices;
+        private set => SetProperty(ref _choices, value);
+    }
 
     /// <summary>Gets the games SimHub knows, for the game picker.</summary>
     public IReadOnlyList<GameOption> Games { get; }
@@ -273,6 +283,26 @@ public sealed class SettingsEditor : ObservableObject
         {
             return ex.Message;
         }
+    }
+
+    /// <summary>
+    /// Takes a new scan of SimHub's dashboards, for dashboards added, updated or removed while SimHub runs. Only the
+    /// pickers and the warnings change: devices, the selection and unsaved edits stay as they are, and a stored
+    /// dashboard that is gone stays in its field, shown as not installed.
+    /// </summary>
+    /// <param name="dashboards">The dashboards installed in SimHub now.</param>
+    /// <returns><see langword="true"/> when the list differs from the one the pickers had.</returns>
+    public bool UpdateDashboards(IReadOnlyList<DashboardInfo> dashboards)
+    {
+        if (dashboards.SequenceEqual(_dashboards))
+        {
+            return false;
+        }
+
+        _dashboards = dashboards;
+        Choices = new DashboardChoices(dashboards, _navigationDashInstalled);
+        Changed();
+        return true;
     }
 
     /// <summary>
