@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using DevDogs.WebDevices.Core.Updates;
 
 namespace DevDogs.WebDevices.Core.Config;
 
@@ -28,6 +29,15 @@ public sealed class RouterSettings
 
     /// <summary>Gets or sets how long, in milliseconds, any other new state must hold before devices switch.</summary>
     public int SwitchDelayMs { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the plugin page checks GitHub for a newer release the first time it is
+    /// shown in a SimHub session (docs/adr/ADR-0011). On by default; the check sends the user's IP address to GitHub.
+    /// </summary>
+    public bool CheckForUpdates { get; set; } = true;
+
+    /// <summary>Gets or sets which releases the plugin page offers: releases only, or pre-releases too (docs/adr/ADR-0011).</summary>
+    public UpdateChannel UpdateChannel { get; set; } = UpdateChannel.Stable;
 
     /// <summary>Gets or sets the configured devices.</summary>
     public List<DeviceConfig> Devices { get; set; } = [];

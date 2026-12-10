@@ -9,6 +9,7 @@ using DevDogs.WebDevices.Core.Devices;
 using DevDogs.WebDevices.Core.Routing;
 using DevDogs.WebDevices.Core.Server;
 using DevDogs.WebDevices.Core.State;
+using DevDogs.WebDevices.Core.Updates;
 
 namespace DevDogs.WebDevices.Core.Editing;
 
@@ -36,6 +37,8 @@ public sealed class SettingsEditor : ObservableObject
     private int _simHubWebPort;
     private int _systemIdleDelayMs;
     private int _switchDelayMs;
+    private bool _checkForUpdates;
+    private UpdateChannel _updateChannel;
     private bool _isDevicesDirty;
     private bool _isGeneralDirty;
     private IReadOnlyList<string> _deviceErrors = [];
@@ -176,6 +179,20 @@ public sealed class SettingsEditor : ObservableObject
     {
         get => _switchDelayMs;
         set => Set(ref _switchDelayMs, value);
+    }
+
+    /// <summary>Gets or sets a value indicating whether the page checks for a newer release when it is first shown.</summary>
+    public bool CheckForUpdates
+    {
+        get => _checkForUpdates;
+        set => Set(ref _checkForUpdates, value);
+    }
+
+    /// <summary>Gets or sets which releases the page offers.</summary>
+    public UpdateChannel UpdateChannel
+    {
+        get => _updateChannel;
+        set => Set(ref _updateChannel, value);
     }
 
     /// <summary>Gets a value indicating whether the devices have unsaved changes.</summary>
@@ -382,6 +399,8 @@ public sealed class SettingsEditor : ObservableObject
         SimHubWebPort = SimHubWebPort,
         SystemIdleDelayMs = SystemIdleDelayMs,
         SwitchDelayMs = SwitchDelayMs,
+        CheckForUpdates = CheckForUpdates,
+        UpdateChannel = UpdateChannel,
         Devices = devices,
     };
 
@@ -392,6 +411,8 @@ public sealed class SettingsEditor : ObservableObject
         SimHubWebPort = _saved.SimHubWebPort,
         SystemIdleDelayMs = _saved.SystemIdleDelayMs,
         SwitchDelayMs = _saved.SwitchDelayMs,
+        CheckForUpdates = _saved.CheckForUpdates,
+        UpdateChannel = _saved.UpdateChannel,
         Devices = EditedDevices(),
     };
 
@@ -426,6 +447,8 @@ public sealed class SettingsEditor : ObservableObject
         SimHubWebPort = settings.SimHubWebPort;
         SystemIdleDelayMs = settings.SystemIdleDelayMs;
         SwitchDelayMs = settings.SwitchDelayMs;
+        CheckForUpdates = settings.CheckForUpdates;
+        UpdateChannel = settings.UpdateChannel;
     }
 
     private void LoadDevices(RouterSettings settings)

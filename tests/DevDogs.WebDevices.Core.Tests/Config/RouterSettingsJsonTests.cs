@@ -1,5 +1,6 @@
 using System;
 using DevDogs.WebDevices.Core.Config;
+using DevDogs.WebDevices.Core.Updates;
 using FluentAssertions;
 using Newtonsoft.Json.Linq;
 using Xunit;
@@ -17,6 +18,8 @@ public class RouterSettingsJsonTests
             SimHubWebPort = 8890,
             SystemIdleDelayMs = 5000,
             SwitchDelayMs = 250,
+            CheckForUpdates = false,
+            UpdateChannel = UpdateChannel.PreRelease,
             Devices =
             {
                 new DeviceConfig
@@ -42,6 +45,8 @@ public class RouterSettingsJsonTests
 
         settings.Port.Should().Be(8890);
         settings.SimHubWebPort.Should().Be(8888);
+        settings.CheckForUpdates.Should().BeTrue("files from before 1.4.0 have no update settings");
+        settings.UpdateChannel.Should().Be(UpdateChannel.Stable);
         settings.Devices.Should().ContainSingle().Which.Default.Should().NotBeNull();
         settings.Devices[0].Games.Should().BeEmpty();
     }
