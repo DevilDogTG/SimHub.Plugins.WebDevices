@@ -323,53 +323,97 @@ public class SettingsEditorTests
     }
 
     [Fact]
-    public void Update_settings_are_general_settings()
+    public void Update_settings_save_at_once_and_never_count_as_unsaved()
     {
         var editor = Create();
         editor.CheckForUpdates.Should().BeTrue();
         editor.UpdateChannel.Should().Be(UpdateChannel.Stable);
 
-        editor.CheckForUpdates = false;
         editor.UpdateChannel = UpdateChannel.PreRelease;
 
-        editor.IsGeneralDirty.Should().BeTrue();
+        _saved.Should().ContainSingle().Which.UpdateChannel.Should().Be(UpdateChannel.PreRelease);
+        editor.IsGeneralDirty.Should().BeFalse();
         editor.IsDevicesDirty.Should().BeFalse();
 
-        editor.SaveDevicesCommand.CanExecute(null).Should().BeFalse();
-        editor.SaveGeneralCommand.Execute(null);
+        editor.CheckForUpdates = false;
 
-        var saved = _saved.Should().ContainSingle().Subject;
-        saved.CheckForUpdates.Should().BeFalse();
-        saved.UpdateChannel.Should().Be(UpdateChannel.PreRelease);
-        editor.IsGeneralDirty.Should().BeFalse();
+        _saved.Should().HaveCount(2);
+        _saved.Last().CheckForUpdates.Should().BeFalse();
+        _saved.Last().UpdateChannel.Should().Be(UpdateChannel.PreRelease);
     }
 
     [Fact]
-    public void Saving_devices_keeps_the_saved_update_settings()
+    public void Setting_an_update_setting_to_its_value_saves_nothing()
     {
         var editor = Create();
-        editor.UpdateChannel = UpdateChannel.PreRelease;
+
+        editor.UpdateChannel = UpdateChannel.Stable;
+        editor.CheckForUpdates = true;
+
+        _saved.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Changing_an_update_setting_keeps_other_edits_unsaved()
+    {
+        var editor = Create();
+        editor.Port = 9000;
         editor.Devices[0].Name = "ipad-left";
 
-        editor.SaveDevicesCommand.Execute(null);
+        editor.UpdateChannel = UpdateChannel.PreRelease;
 
-        _saved.Should().ContainSingle().Which.UpdateChannel.Should().Be(UpdateChannel.Stable);
-        editor.UpdateChannel.Should().Be(UpdateChannel.PreRelease);
+        var saved = _saved.Should().ContainSingle().Subject;
+        saved.UpdateChannel.Should().Be(UpdateChannel.PreRelease);
+        saved.Port.Should().Be(8890);
+        saved.Devices[0].Name.Should().Be("ipad");
+        editor.Port.Should().Be(9000);
+        editor.Devices[0].Name.Should().Be("ipad-left");
         editor.IsGeneralDirty.Should().BeTrue();
+        editor.IsDevicesDirty.Should().BeTrue();
     }
 
     [Fact]
-    public void Reverting_general_restores_the_update_settings()
+    public void Saving_a_tab_keeps_the_update_settings()
     {
         var editor = Create();
-        editor.CheckForUpdates = false;
         editor.UpdateChannel = UpdateChannel.PreRelease;
+        editor.Port = 9000;
+        editor.Devices[0].Name = "ipad-left";
+
+        editor.SaveGeneralCommand.Execute(null);
+        editor.SaveDevicesCommand.Execute(null);
+
+        _saved.Should().AllSatisfy(s => s.UpdateChannel.Should().Be(UpdateChannel.PreRelease));
+    }
+
+    [Fact]
+    public void Reverting_general_keeps_the_update_settings()
+    {
+        var editor = Create();
+        editor.UpdateChannel = UpdateChannel.PreRelease;
+        editor.Port = 9000;
 
         editor.RevertGeneralCommand.Execute(null);
 
-        editor.CheckForUpdates.Should().BeTrue();
+        editor.Port.Should().Be(8890);
+        editor.UpdateChannel.Should().Be(UpdateChannel.PreRelease);
+        editor.IsGeneralDirty.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Import_leaves_the_update_settings_as_they_are()
+    {
+        var editor = Create();
+        var imported = editor.ToSettings();
+        imported.CheckForUpdates = false;
+        imported.UpdateChannel = UpdateChannel.PreRelease;
+
+        editor.Import(RouterSettingsJson.Serialize(imported)).Should().BeNull();
+
+        editor.CheckForUpdates.Should().BeTrue("update settings belong to this PC and apply at once, not with Save");
         editor.UpdateChannel.Should().Be(UpdateChannel.Stable);
         editor.IsGeneralDirty.Should().BeFalse();
+        _saved.Should().BeEmpty();
     }
 
     [Fact]

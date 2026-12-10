@@ -16,7 +16,8 @@ namespace DevDogs.WebDevices.Core.Editing;
 /// <summary>
 /// The settings tab's view model: edits a copy of the settings, validates it, and hands it over on Save.
 /// The devices and the general settings are saved and reverted separately, each against the other's
-/// saved values. Live status is refreshed separately and never counts as an edit.
+/// saved values. The two update settings are saved the moment they change, outside both tabs' Save and Revert
+/// (docs/adr/ADR-0011). Live status is refreshed separately and never counts as an edit.
 /// </summary>
 public sealed class SettingsEditor : ObservableObject
 {
@@ -86,6 +87,8 @@ public sealed class SettingsEditor : ObservableObject
 
         _saved = Copy(saved);
         _savedJson = RouterSettingsJson.Serialize(_saved);
+        _checkForUpdates = saved.CheckForUpdates;
+        _updateChannel = saved.UpdateChannel;
         AddDeviceCommand = new RelayCommand(AddDevice);
         RemoveDeviceCommand = new RelayCommand(RemoveDevice, () => SelectedDevice is not null);
         AddGameCommand = new RelayCommand(() => AddGame(SelectedGameToAdd?.Code), () => SelectedDevice is not null && SelectedGameToAdd is not null);
@@ -181,18 +184,24 @@ public sealed class SettingsEditor : ObservableObject
         set => Set(ref _switchDelayMs, value);
     }
 
-    /// <summary>Gets or sets a value indicating whether the page checks for a newer release when it is first shown.</summary>
+    /// <summary>
+    /// Gets or sets a value indicating whether the page checks for a newer release when it is first shown. Saved as soon
+    /// as it changes, keeping every other saved setting and any unsaved edits as they are.
+    /// </summary>
     public bool CheckForUpdates
     {
         get => _checkForUpdates;
-        set => Set(ref _checkForUpdates, value);
+        set => SetAndSaveAtOnce(ref _checkForUpdates, value);
     }
 
-    /// <summary>Gets or sets which releases the page offers.</summary>
+    /// <summary>
+    /// Gets or sets which releases the page offers. Saved as soon as it changes, keeping every other saved setting and
+    /// any unsaved edits as they are.
+    /// </summary>
     public UpdateChannel UpdateChannel
     {
         get => _updateChannel;
-        set => Set(ref _updateChannel, value);
+        set => SetAndSaveAtOnce(ref _updateChannel, value);
     }
 
     /// <summary>Gets a value indicating whether the devices have unsaved changes.</summary>
@@ -447,8 +456,6 @@ public sealed class SettingsEditor : ObservableObject
         SimHubWebPort = settings.SimHubWebPort;
         SystemIdleDelayMs = settings.SystemIdleDelayMs;
         SwitchDelayMs = settings.SwitchDelayMs;
-        CheckForUpdates = settings.CheckForUpdates;
-        UpdateChannel = settings.UpdateChannel;
     }
 
     private void LoadDevices(RouterSettings settings)
@@ -532,6 +539,23 @@ public sealed class SettingsEditor : ObservableObject
         _saved = Copy(settings);
         _savedJson = RouterSettingsJson.Serialize(_saved);
         Changed();
+    }
+
+    /// <summary>
+    /// Sets an update setting and saves it at once: the saved settings with the update settings replaced, so unsaved
+    /// device and general edits stay unsaved.
+    /// </summary>
+    private void SetAndSaveAtOnce<T>(ref T field, T value, [System.Runtime.CompilerServices.CallerMemberName] string? propertyName = null)
+    {
+        if (!SetProperty(ref field, value, propertyName))
+        {
+            return;
+        }
+
+        var settings = Copy(_saved);
+        settings.CheckForUpdates = CheckForUpdates;
+        settings.UpdateChannel = UpdateChannel;
+        Save(settings);
     }
 
     private void Set<T>(ref T field, T value, [System.Runtime.CompilerServices.CallerMemberName] string? propertyName = null)
