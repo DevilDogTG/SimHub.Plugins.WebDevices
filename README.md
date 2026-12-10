@@ -34,6 +34,9 @@ automatically, by game and by what you are doing in it. Each device opens one fi
    (usually `C:\Program Files (x86)\SimHub`).
 4. Start SimHub and enable **DevDogs Web Devices** when asked.
 
+From 1.4.0 on, the plugin offers newer versions on its own page: see [Updates](#updates). 1.4.0 itself is
+installed by hand, as above.
+
 Updating from 1.1.x: SimHub asks to enable the plugin again, because its class name changed in 1.2.0, and
 **Web Devices** has to be put back in the left menu. Your devices and settings are carried over.
 
@@ -75,6 +78,25 @@ read from SimHub), instead of a SimHub dashboard.
   Navigation Dash's "device not supported" page instead; keep SimHub dashboards on those.
 - Touch works on the map as usual (drag, pinch, rotate, press and hold).
 
+### Updates
+The **Web Devices** page checks this plugin's GitHub releases the first time you open it in a SimHub session. When a
+newer version is out, a bar above the tabs says so, with a **What's new** link:
+1. Click **Install**. The page downloads the release, checks it against the size and SHA-256 that GitHub lists for
+   it, and puts the new files in the SimHub folder. SimHub keeps running the old version until it restarts.
+2. Click **Restart SimHub**. (If your SimHub cannot be restarted by a plugin, the bar says to exit SimHub from its
+   icon next to the clock and start it again.)
+
+The **Updates** block on the **General** tab holds the settings, saved with that tab's **Save**:
+- **Check for updates when this page opens**: on by default. The check sends your IP address to GitHub; with it off,
+  the page checks only when you click **Check now**.
+- **Update channel**: **Stable** offers releases only. **Pre-release** also offers test builds of the next version
+  (`-dev.N`, which can have bugs) and the release that follows them. Neither installs an older version: switching
+  back to Stable keeps the pre-release until a newer release is out.
+- **Check now** checks on the saved channel and also reports "up to date" or why a check failed.
+
+Nothing is installed without your click. A new major version (2.0.0 after 1.x) can change settings, device addresses
+or properties: the bar asks you to read what's new first.
+
 ## 🔀 How switching works
 
 | State | When | Dashboard used (first one set wins) |
@@ -104,6 +126,9 @@ read from SimHub), instead of a SimHub dashboard.
 | "DevDogs Navigation Dash is not installed in SimHub" | Install and enable the DevDogs Navigation Dash plugin, or pick another dashboard for that state. |
 | "DevDogs Navigation Dash is not ready" | Navigation Dash is loading its map data; the smaller line gives its reason. The map appears by itself. |
 | Map shows "device not supported" | The device's browser has no WebGL 2 (see [Navigation Dash on a device](#navigation-dash-on-a-device)); use a SimHub dashboard on it. |
+| "Could not check for updates" | The PC must reach `api.github.com`. "Too many checks from this network" clears within an hour (GitHub allows 60 checks an hour per address without sign-in). |
+| "Could not install …" | The SimHub folder must be writable by your Windows user (SimHub's installer allows it). The plugin files are left as they were; install the release by hand from the **Release page** link. |
+| Files ending in `.update-old` in the SimHub folder | The files an update replaced. The plugin deletes them at the next SimHub start. |
 | Menus show the driving dashboard | Some games never report "in menus". ETS2/ATS report their Esc menu as paused, which counts as in menus; sitting in the truck before driving counts as driving. |
 
 Every switch, connection and raw game flag is logged with a `[WebDevices]` prefix in SimHub's log
@@ -112,7 +137,8 @@ Every switch, connection and raw game flag is logged with a `[WebDevices]` prefi
 ## 🏗️ Architecture
 - **`DevDogs.WebDevices.Core`** (netstandard2.0, no SimHub dependency): settings and validation, game-state
   detection, dashboard resolution, switch debouncing, the device registry, a minimal HTTP/1.1 server with
-  Server-Sent Events, the device page, and the settings-tab view models.
+  Server-Sent Events, the device page, the settings-tab view models, and the update check, package check and
+  file swap.
 - **`DevDogs.WebDevices`** (.NET Framework 4.8, WPF): the SimHub plugin. Feeds SimHub's game data into a
   shared host that survives SimHub re-creating plugins on every game switch, and provides the settings tab.
 - The device page frames SimHub's own dashboard page (`:8888/Dash`), or DevDogs Navigation Dash's page from its own
@@ -151,6 +177,10 @@ dotnet run --project tools/DevDogs.WebDevices.DevHost -- --port 8891
 ```bash
 pwsh ./build/New-ReleasePackage.ps1 -Version 0.1.0
 ```
+Publish the zip on a GitHub release tagged `v<version>` under its own name, `DevDogs.WebDevices-<version>.zip`: the
+plugin page installs only that asset of that release ([ADR-0011](docs/adr/ADR-0011-update-from-github-releases.md)).
+A `-dev.N` build goes out as a GitHub **pre-release**, reaching only users on the Pre-release channel. Every file in
+the zip must be on `UpdatePackage.AllowedFiles` in the release before it; a test checks the script against the list.
 
 ## 📄 License
 No license has been chosen yet; all rights reserved until one is added.

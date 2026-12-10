@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Updates from the plugin page:** the Web Devices page checks this plugin's GitHub releases the first time it opens
+  in a SimHub session. When a newer version is out, a bar above the tabs offers **Install** (download checked against
+  GitHub's size and SHA-256) and then **Restart SimHub**. The **General** tab has an **Updates** block with *Check for
+  updates when this page opens* (on), the *Update channel* (*Stable*, or *Pre-release* for test builds) and **Check
+  now**. Nothing installs without a click. This version is installed by hand; later ones from the page.
+
+### Changed
+- The release zip names its documents `DevDogs.WebDevices.README.md`, `DevDogs.WebDevices.CHANGELOG.md` and
+  `DevDogs.WebDevices.INSTALL.txt`, so nothing lands in the SimHub folder as a bare `README.md`.
+
 ## [1.3.1] - 2026-12-10
 
 ### Fixed
