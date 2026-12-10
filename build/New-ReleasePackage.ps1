@@ -8,6 +8,10 @@
     install notes, README and CHANGELOG. SimHub's own assemblies are never included; the script fails
     if anything else ends up in the package.
 
+    Every file is named DevDogs.WebDevices.*: the plugin page installs the zip into the SimHub folder itself
+    (docs/adr/ADR-0011) and takes only the names on Core's UpdatePackage.AllowedFiles list. A new file here
+    must be on that list in the release before, or that release installs by hand only.
+
 .PARAMETER Version
     Semantic version, for example 0.1.0 or 0.2.0-dev.1.
 
@@ -69,7 +73,8 @@ $assemblies = 'DevDogs.WebDevices.dll', 'DevDogs.WebDevices.pdb', 'DevDogs.WebDe
 foreach ($file in $assemblies) {
     Copy-Item (Join-Path $output $file) $staging
 }
-Copy-Item (Join-Path $repoRoot 'README.md'), (Join-Path $repoRoot 'CHANGELOG.md') $staging
+Copy-Item (Join-Path $repoRoot 'README.md') (Join-Path $staging 'DevDogs.WebDevices.README.md')
+Copy-Item (Join-Path $repoRoot 'CHANGELOG.md') (Join-Path $staging 'DevDogs.WebDevices.CHANGELOG.md')
 
 @"
 DevDogs Web Devices $Version
@@ -82,11 +87,13 @@ DevDogs Web Devices $Version
 4. Open "Web Devices" in SimHub's left menu, add a device, pick dashboards, click Save.
 5. On the device, open the URL shown under "Open on device".
 
-See README.md for details and troubleshooting.
-"@ | Set-Content -Path (Join-Path $staging 'INSTALL.txt') -Encoding UTF8
+From 1.4.0 on, the Web Devices page offers newer versions itself (Install, then Restart SimHub);
+see "Updates" in DevDogs.WebDevices.README.md for details and troubleshooting.
+"@ | Set-Content -Path (Join-Path $staging 'DevDogs.WebDevices.INSTALL.txt') -Encoding UTF8
 
-# Guard against shipping SimHub's or Newtonsoft's assemblies by accident.
-$expected = @($assemblies) + 'README.md', 'CHANGELOG.md', 'INSTALL.txt' | Sort-Object
+# Guard against shipping SimHub's or Newtonsoft's assemblies by accident, and against a name the updater refuses
+# (keep in step with src/DevDogs.WebDevices.Core/Updates/UpdatePackage.cs, AllowedFiles).
+$expected = @($assemblies) + 'DevDogs.WebDevices.README.md', 'DevDogs.WebDevices.CHANGELOG.md', 'DevDogs.WebDevices.INSTALL.txt' | Sort-Object
 $actual = Get-ChildItem $staging -File | ForEach-Object Name | Sort-Object
 if (Compare-Object $expected $actual) {
     throw "Unexpected package contents: $($actual -join ', ')"
