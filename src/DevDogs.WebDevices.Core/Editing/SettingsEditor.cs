@@ -14,10 +14,12 @@ using DevDogs.WebDevices.Core.Updates;
 namespace DevDogs.WebDevices.Core.Editing;
 
 /// <summary>
-/// The settings tab's view model: edits a copy of the settings, validates it, and hands it over on Save.
-/// The devices and the general settings are saved and reverted separately, each against the other's
-/// saved values. The two update settings are saved the moment they change, outside both tabs' Save and Revert
-/// (docs/adr/ADR-0011). Live status is refreshed separately and never counts as an edit.
+/// The settings tab's view model: edits a copy of the settings and applies each change at once, as on
+/// DevDogs.TruckSimulator's page (docs/adr/ADR-0012). The devices and the general settings are two sections: after
+/// every change, each section that differs from what is applied and has no problems is applied, the devices with the
+/// applied general settings and the general settings with the applied devices. A section with a problem stays
+/// unapplied, and shows it, until it is fixed. The two update settings are applied the same way (docs/adr/ADR-0011).
+/// Live status is refreshed separately and never counts as an edit.
 /// </summary>
 public sealed class SettingsEditor : ObservableObject
 {
@@ -32,6 +34,7 @@ public sealed class SettingsEditor : ObservableObject
     private RouterSettings _saved;
     private string _savedJson;
     private bool _loading;
+    private bool _applying;
     private DeviceEditor? _selectedDevice;
     private GameOption? _selectedGameToAdd;
     private int _port;
@@ -56,7 +59,7 @@ public sealed class SettingsEditor : ObservableObject
     /// <param name="games">The games SimHub knows.</param>
     /// <param name="currentGame">Returns the code of SimHub's current game, if any.</param>
     /// <param name="hostAddress">Returns the PC address devices use to reach SimHub.</param>
-    /// <param name="save">Persists and applies settings.</param>
+    /// <param name="save">Persists and applies settings; called for every change that is applied.</param>
     /// <param name="simHubPorts">SimHub's own web ports, which the device port must not use; unchecked when omitted.</param>
     /// <param name="navigationDashInstalled">
     /// Whether DevDogs Navigation Dash is in SimHub; only then is it listed in the pickers (docs/adr/ADR-0009).
@@ -94,10 +97,6 @@ public sealed class SettingsEditor : ObservableObject
         AddGameCommand = new RelayCommand(() => AddGame(SelectedGameToAdd?.Code), () => SelectedDevice is not null && SelectedGameToAdd is not null);
         AddCurrentGameCommand = new RelayCommand(() => AddGame(_currentGame()), () => SelectedDevice is not null && _currentGame() is not null);
         RemoveGameCommand = new RelayCommand<GameMappingEditor>(row => SelectedDevice?.Games.Remove(row));
-        SaveDevicesCommand = new RelayCommand(() => Save(DevicesToSave()), () => IsDevicesDirty && DeviceErrors.Count == 0);
-        RevertDevicesCommand = new RelayCommand(() => Load(() => LoadDevices(_saved)), () => IsDevicesDirty);
-        SaveGeneralCommand = new RelayCommand(() => Save(GeneralToSave()), () => IsGeneralDirty && GeneralErrors.Count == 0);
-        RevertGeneralCommand = new RelayCommand(() => Load(() => LoadGeneral(_saved)), () => IsGeneralDirty);
 
         Devices.CollectionChanged += OnDevicesChanged;
         Load(() => LoadAll(saved));
@@ -204,35 +203,35 @@ public sealed class SettingsEditor : ObservableObject
         set => SetAndSaveAtOnce(ref _updateChannel, value);
     }
 
-    /// <summary>Gets a value indicating whether the devices have unsaved changes.</summary>
+    /// <summary>Gets a value indicating whether the devices have edits that are not applied, because of <see cref="DeviceErrors"/>.</summary>
     public bool IsDevicesDirty
     {
         get => _isDevicesDirty;
         private set => SetProperty(ref _isDevicesDirty, value);
     }
 
-    /// <summary>Gets a value indicating whether the general settings have unsaved changes.</summary>
+    /// <summary>Gets a value indicating whether the general settings have edits that are not applied, because of <see cref="GeneralErrors"/>.</summary>
     public bool IsGeneralDirty
     {
         get => _isGeneralDirty;
         private set => SetProperty(ref _isGeneralDirty, value);
     }
 
-    /// <summary>Gets the problems that block saving the devices.</summary>
+    /// <summary>Gets the problems that keep the devices' edits from being applied.</summary>
     public IReadOnlyList<string> DeviceErrors
     {
         get => _deviceErrors;
         private set => SetProperty(ref _deviceErrors, value);
     }
 
-    /// <summary>Gets the problems that block saving the general settings.</summary>
+    /// <summary>Gets the problems that keep the general settings' edits from being applied.</summary>
     public IReadOnlyList<string> GeneralErrors
     {
         get => _generalErrors;
         private set => SetProperty(ref _generalErrors, value);
     }
 
-    /// <summary>Gets device problems that do not block saving, such as dashboards that are not installed.</summary>
+    /// <summary>Gets device problems that do not keep edits from being applied, such as dashboards that are not installed.</summary>
     public IReadOnlyList<string> Warnings
     {
         get => _warnings;
@@ -268,18 +267,6 @@ public sealed class SettingsEditor : ObservableObject
     /// <summary>Gets the command that removes a game row (the row is the parameter).</summary>
     public RelayCommand<GameMappingEditor> RemoveGameCommand { get; }
 
-    /// <summary>Gets the command that saves and applies the devices, keeping the saved general settings.</summary>
-    public RelayCommand SaveDevicesCommand { get; }
-
-    /// <summary>Gets the command that discards unsaved device changes.</summary>
-    public RelayCommand RevertDevicesCommand { get; }
-
-    /// <summary>Gets the command that saves and applies the general settings, keeping the saved devices.</summary>
-    public RelayCommand SaveGeneralCommand { get; }
-
-    /// <summary>Gets the command that discards unsaved general settings changes.</summary>
-    public RelayCommand RevertGeneralCommand { get; }
-
     /// <summary>
     /// Returns the edited settings.
     /// </summary>
@@ -293,7 +280,8 @@ public sealed class SettingsEditor : ObservableObject
     public string Export() => RouterSettingsJson.Serialize(ToSettings());
 
     /// <summary>
-    /// Loads settings from export JSON as unsaved changes on both tabs.
+    /// Loads settings from export JSON and applies them, each section that has no problems at once. The update settings
+    /// stay as they are (docs/adr/ADR-0011).
     /// </summary>
     /// <param name="json">The JSON text.</param>
     /// <returns><see langword="null"/> on success, otherwise why the text could not be read.</returns>
@@ -366,7 +354,7 @@ public sealed class SettingsEditor : ObservableObject
 
             var showing = target(device.Name) switch
             {
-                null => "Not saved yet",
+                null => "Not applied yet",
                 { Dashboard: null } => "No dashboard for this state",
                 { Notice: { } notice } => notice,
                 var t => "Showing " + Choices.TitleOf(t.Dashboard),
@@ -413,7 +401,7 @@ public sealed class SettingsEditor : ObservableObject
         Devices = devices,
     };
 
-    /// <summary>Returns what the devices tab saves: the edited devices with the saved general settings.</summary>
+    /// <summary>Returns what applying the devices hands over: the edited devices with the applied general settings.</summary>
     private RouterSettings DevicesToSave() => new()
     {
         Port = _saved.Port,
@@ -425,7 +413,7 @@ public sealed class SettingsEditor : ObservableObject
         Devices = EditedDevices(),
     };
 
-    /// <summary>Returns what the general tab saves: the edited general settings with the saved devices.</summary>
+    /// <summary>Returns what applying the general settings hands over: the edited general settings with the applied devices.</summary>
     private RouterSettings GeneralToSave() => WithDevices(_saved.Devices);
 
     /// <summary>Applies loaded values without reacting to each one, then re-checks everything once.</summary>
@@ -533,12 +521,11 @@ public sealed class SettingsEditor : ObservableObject
         SelectedDevice.Games.Add(NewGameRow(code!));
     }
 
-    private void Save(RouterSettings settings)
+    private void Apply(RouterSettings settings)
     {
         _save(settings);
         _saved = Copy(settings);
         _savedJson = RouterSettingsJson.Serialize(_saved);
-        Changed();
     }
 
     /// <summary>
@@ -555,7 +542,8 @@ public sealed class SettingsEditor : ObservableObject
         var settings = Copy(_saved);
         settings.CheckForUpdates = CheckForUpdates;
         settings.UpdateChannel = UpdateChannel;
-        Save(settings);
+        Apply(settings);
+        Changed();
     }
 
     private void Set<T>(ref T field, T value, [System.Runtime.CompilerServices.CallerMemberName] string? propertyName = null)
@@ -568,13 +556,43 @@ public sealed class SettingsEditor : ObservableObject
 
     private void OnDevicesChanged(object? sender, NotifyCollectionChangedEventArgs e) => Changed();
 
+    /// <summary>
+    /// Checks the edits and applies each section that differs from what is applied and has no problems: the devices
+    /// first, then the general settings with the devices just applied.
+    /// </summary>
     private void Changed()
     {
-        if (_loading)
+        if (_loading || _applying)
         {
             return;
         }
 
+        _applying = true;
+        try
+        {
+            Evaluate();
+            if (IsDevicesDirty && DeviceErrors.Count == 0)
+            {
+                Apply(DevicesToSave());
+                Evaluate();
+            }
+
+            if (IsGeneralDirty && GeneralErrors.Count == 0)
+            {
+                Apply(GeneralToSave());
+                Evaluate();
+            }
+        }
+        finally
+        {
+            _applying = false;
+        }
+
+        RefreshCommands();
+    }
+
+    private void Evaluate()
+    {
         var devices = DevicesToSave();
         var general = GeneralToSave();
         DeviceErrors = RouterSettingsValidator.Validate(devices);
@@ -582,7 +600,6 @@ public sealed class SettingsEditor : ObservableObject
         Warnings = DashboardWarnings(devices);
         IsDevicesDirty = RouterSettingsJson.Serialize(devices) != _savedJson;
         IsGeneralDirty = RouterSettingsJson.Serialize(general) != _savedJson;
-        RefreshCommands();
     }
 
     private List<string> DashboardWarnings(RouterSettings settings)
@@ -619,9 +636,5 @@ public sealed class SettingsEditor : ObservableObject
         RemoveDeviceCommand.RaiseCanExecuteChanged();
         AddGameCommand.RaiseCanExecuteChanged();
         AddCurrentGameCommand.RaiseCanExecuteChanged();
-        SaveDevicesCommand.RaiseCanExecuteChanged();
-        RevertDevicesCommand.RaiseCanExecuteChanged();
-        SaveGeneralCommand.RaiseCanExecuteChanged();
-        RevertGeneralCommand.RaiseCanExecuteChanged();
     }
 }
