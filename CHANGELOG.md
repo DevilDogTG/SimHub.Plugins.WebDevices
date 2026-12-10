@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-10
+
 ### Fixed
 - **Dashboard pickers** list dashboards added while SimHub runs (installed, imported or made in Dash Studio) as soon
   as the Web Devices page is shown again or SimHub's window is back in focus; no SimHub restart. Unsaved changes
@@ -75,7 +77,8 @@ First public release (1.0.x were local test builds).
 - Developer tools: dev install script, release package script and a dev host for testing the device page
   without a game.
 
-[Unreleased]: https://github.com/DevilDogTG/SimHub.Plugins.WebDevices/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/DevilDogTG/SimHub.Plugins.WebDevices/compare/v1.3.1...HEAD
+[1.3.1]: https://github.com/DevilDogTG/SimHub.Plugins.WebDevices/releases/tag/v1.3.1
 [1.3.0]: https://github.com/DevilDogTG/SimHub.Plugins.WebDevices/releases/tag/v1.3.0
 [1.2.0]: https://github.com/DevilDogTG/SimHub.Plugins.WebDevices/releases/tag/v1.2.0
 [1.1.0]: https://github.com/DevilDogTG/SimHub.Plugins.WebDevices/releases/tag/v1.1.0
