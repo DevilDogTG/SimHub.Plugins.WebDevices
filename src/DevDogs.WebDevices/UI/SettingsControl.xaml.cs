@@ -12,7 +12,8 @@ namespace DevDogs.WebDevices.UI;
 
 /// <summary>
 /// The "Web Devices" settings tab. All logic lives in <see cref="SettingsEditor"/>; this only adds what
-/// needs WPF: file dialogs, the clipboard, the live-status timer and the dashboard scan each time the tab shows.
+/// needs WPF: file dialogs, the clipboard, the live-status timer, the dashboard scan each time the tab shows, and the
+/// update bar (SettingsControl.Updates.cs).
 /// </summary>
 public partial class SettingsControl : UserControl
 {
@@ -31,15 +32,19 @@ public partial class SettingsControl : UserControl
     /// Lists SimHub's installed dashboards; called each time the tab is shown and each time SimHub's window is
     /// focused again while it is shown.
     /// </param>
+    /// <param name="updates">The update check and install, and how to restart SimHub (docs/adr/ADR-0011).</param>
     internal SettingsControl(
         SettingsEditor editor,
         Action<SettingsEditor> refreshStatus,
-        Func<IReadOnlyList<DashboardInfo>> scanDashboards)
+        Func<IReadOnlyList<DashboardInfo>> scanDashboards,
+        PageUpdates updates)
     {
         _editor = editor;
         _scanDashboards = scanDashboards;
+        _updates = updates;
         DataContext = editor;
         InitializeComponent();
+        InitializeUpdates();
 
         _statusTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _statusTimer.Tick += (_, _) => refreshStatus(_editor);
@@ -49,11 +54,13 @@ public partial class SettingsControl : UserControl
             _statusTimer.Start();
             WatchWindow(Window.GetWindow(this));
             RescanDashboards();
+            AttachUpdates();
         };
         Unloaded += (_, _) =>
         {
             _statusTimer.Stop();
             WatchWindow(null);
+            DetachUpdates();
         };
     }
 

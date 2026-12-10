@@ -35,6 +35,14 @@
         </Setter.Value>
       </Setter>
     </Style>
+    <!-- The frame of the update bar above the tabs, as on DevDogs.TruckSimulator's page. -->
+    <Style x:Key="UpdateBarFrame" TargetType="Border">
+      <Setter Property="Margin" Value="0,8,0,0" />
+      <Setter Property="Padding" Value="10,6" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="#80FFA000" />
+      <Setter Property="CornerRadius" Value="3" />
+    </Style>
     <Style x:Key="Warnings" TargetType="ItemsControl">
       <Setter Property="ItemTemplate">
         <Setter.Value>
@@ -53,6 +61,24 @@
           <TextBlock Text="{Binding StateText}" Margin="0,4,0,0" />
         </StackPanel>
       </styles:SHSection>
+
+      <!-- Update bar (docs/adr/ADR-0011): shown only when there is something to say; filled by SettingsControl.Updates. -->
+      <Border x:Name="UpdateBar" Visibility="Collapsed" Style="{StaticResource UpdateBarFrame}">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+            <styles:SHButtonPrimary x:Name="InstallButton" Content="Install" Margin="12,0,0,0" Click="InstallButton_Click"
+                                    Width="{StaticResource ButtonWidth}" Height="{StaticResource ButtonHeight}" />
+            <styles:SHButtonSecondary x:Name="RestartButton" Content="Restart SimHub" Margin="12,0,0,0" Click="RestartButton_Click"
+                                      MinWidth="{StaticResource ButtonWidth}" Height="{StaticResource ButtonHeight}" />
+          </StackPanel>
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock x:Name="UpdateText" TextWrapping="Wrap" />
+            <TextBlock x:Name="ReleaseLinkBlock" Margin="0,2,0,0">
+              <Hyperlink Click="ReleaseLink_Click"><Run x:Name="ReleaseLinkText" Text="What's new" /></Hyperlink>
+            </TextBlock>
+          </StackPanel>
+        </DockPanel>
+      </Border>
 
       <styles:SHTabControl Margin="0,8,0,0">
 
@@ -246,6 +272,29 @@
                                           Width="{StaticResource ButtonWidth}" Height="{StaticResource ButtonHeight}" />
               </StackPanel>
             </Grid>
+
+            <!-- Updates (docs/adr/ADR-0011): the two settings are saved with this tab's Save; Check now uses the saved channel. -->
+            <styles:SHSubSection Title="Updates" Margin="0,16,0,0">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions><RowDefinition /><RowDefinition /><RowDefinition /></Grid.RowDefinitions>
+                <TextBlock Grid.Row="0" Style="{StaticResource Label}" Text="Check for updates when this page opens"
+                           ToolTip="Once per SimHub session. The check asks GitHub for this plugin's releases, which sends GitHub your IP address." />
+                <CheckBox Grid.Row="0" Grid.Column="1" VerticalAlignment="Center" Margin="0,6" IsChecked="{Binding CheckForUpdates}" />
+                <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Update channel"
+                           ToolTip="Stable offers releases only. Pre-release also offers pre-releases (test builds of the next version, which can have bugs) and the release that follows them. Neither installs an older version: after switching back to Stable you keep the pre-release until a newer release is out." />
+                <ComboBox x:Name="UpdateChannelBox" Grid.Row="1" Grid.Column="1" Width="160" HorizontalAlignment="Left" Margin="0,3"
+                          SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding UpdateChannel}" />
+                <StackPanel Grid.Row="2" Grid.ColumnSpan="2" Orientation="Horizontal" Margin="0,8,0,0">
+                  <styles:SHButtonSecondary x:Name="CheckNowButton" Content="Check now" Click="CheckNowButton_Click"
+                                            Width="{StaticResource ButtonWidth}" Height="{StaticResource ButtonHeight}" />
+                  <TextBlock x:Name="VersionText" Margin="12,0,0,0" VerticalAlignment="Center" Opacity="0.8" />
+                </StackPanel>
+              </Grid>
+            </styles:SHSubSection>
 
             <!-- General save bar -->
             <StackPanel Margin="0,16,0,0">
