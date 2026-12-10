@@ -9,11 +9,15 @@ All notable changes to this project are documented here. The format follows
 ### Added
 - **Updates from the plugin page:** the Web Devices page checks this plugin's GitHub releases the first time it opens
   in a SimHub session. When a newer version is out, a bar above the tabs offers **Install** (download checked against
-  GitHub's size and SHA-256) and then **Restart SimHub**. The **General** tab has an **Updates** block with *Check for
+  GitHub's size and SHA-256) and then **Restart SimHub**. The **General** tab has an *UPDATES* section with *Check for
   updates when this page opens* (on), the *Update channel* (*Stable*, or *Pre-release* for test builds) and **Check
-  now**; the two settings apply as soon as they change, without **Save**. Nothing installs without a click. This version is installed by hand; later ones from the page.
+  now**. Nothing installs without a click. This version is installed by hand; later ones from the page.
 
 ### Changed
+- **The page looks and works like DevDogs Truck Simulator's:** dim version, server and game lines at the top, then the
+  update bar and the tabs; the **General** tab has foldable *GENERAL* and *UPDATES* sections. **There is no Save or
+  Revert any more:** every change applies at once (names, ports and delays when you press Enter or leave the field).
+  A value with a problem is not applied until fixed. **Remove** and **Import…** ask first.
 - The release zip names its documents `DevDogs.WebDevices.README.md`, `DevDogs.WebDevices.CHANGELOG.md` and
   `DevDogs.WebDevices.INSTALL.txt`, so nothing lands in the SimHub folder as a bare `README.md`.
 

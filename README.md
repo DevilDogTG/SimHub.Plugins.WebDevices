@@ -56,8 +56,10 @@ Updating from 1.1.x: SimHub asks to enable the plugin again, because its class n
    those keeps it, marked *hidden in SimHub's list*. **×** empties a box. **DevDogs Navigation Dash** has its own
    group, *DevDogs Plugins*, at the top when that plugin is installed: see
    [Navigation Dash on a device](#navigation-dash-on-a-device).
-4. Click **Save** on the tab. Changes apply immediately; no restart is needed. Each tab (**Devices**,
-   **General**) has its own **Save** and **Revert**, so unsaved changes on one tab are kept when you save the other.
+4. There is no **Save**: every change applies at once, as on DevDogs Truck Simulator's page, with no SimHub
+   restart. Names, ports and delays apply when you press Enter or leave the field. A value with a problem (a name
+   already used, a port SimHub uses) is shown in red and not applied until you fix it; the rest keeps working.
+   **Remove** and **Import…** ask first, since there is no undo.
 5. On the device, open the URL shown under **Open on device** (use **Copy**). On iOS, *Share → Add to Home
    Screen* gives a full-screen, SimHub-branded launcher.
 6. The page keeps the device's screen on by itself. The small button at the top right turns full screen on and
@@ -86,8 +88,8 @@ newer version is out, a bar above the tabs says so, with a **What's new** link:
 2. Click **Restart SimHub**. (If your SimHub cannot be restarted by a plugin, the bar says to exit SimHub from its
    icon next to the clock and start it again.)
 
-The **Updates** block on the **General** tab holds the settings. They apply and are saved as soon as you change them
-(no **Save** needed), and **Import** leaves them as they are:
+The **UPDATES** section on the **General** tab shows the same notice and buttons, and holds the settings (they apply
+as soon as you change them; **Import** leaves them as they are):
 - **Check for updates when this page opens**: on by default. The check sends your IP address to GitHub; with it off,
   the page checks only when you click **Check now**.
 - **Update channel**: **Stable** offers releases only. **Pre-release** also offers test builds of the next version
@@ -116,14 +118,14 @@ or properties: the bar asks you to read what's new first.
 
 | Problem | What to check |
 |---|---|
-| Device page does not load | Same network as the PC? The **Status** line should say *Listening on port 8890*. If it reports the port is in use, reserved by Windows or one of SimHub's own web ports, choose another **Device port**. |
-| SimHub's own dashboards stop working after installing | The **Device port** must not be SimHub's web or HTTPS port (8888 / 8889 by default, set in SimHub's web server settings). The plugin refuses those ports; older settings may still name one: change **Device port**, save, and restart SimHub. |
-| "… is not configured in SimHub" | The name in the URL must match a saved device. The page picks the device up by itself once it is added and saved. |
+| Device page does not load | Same network as the PC? The lines at the top of the page should say *Listening on port 8890*. If it reports the port is in use, reserved by Windows or one of SimHub's own web ports, choose another **Device port**. |
+| SimHub's own dashboards stop working after installing | The **Device port** must not be SimHub's web or HTTPS port (8888 / 8889 by default, set in SimHub's web server settings). The plugin refuses those ports; older settings may still name one: change **Device port** and restart SimHub. |
+| "… is not configured in SimHub" | The name in the URL must match a device on the **Devices** tab. The page picks the device up by itself once it is added. |
 | Page loads but stays black | SimHub's own web server must be reachable: try `http://<simhub-pc>:8888/` on the device; check **SimHub web port**. |
 | Black screen with "Reconnecting…" or "Waiting for SimHub…" in the corner | The device lost the connection (Wi-Fi drop, SimHub closed or restarting). It recovers by itself. The screen goes black after 3 s offline so devices left on do not burn in. |
 | Screen still turns off | The page plays a hidden black video to keep the screen on; some browsers refuse it (iOS Low Power Mode, Android data saver) until the page is tapped once outside the dashboard (the full-screen button will do). Otherwise set the device's screen timeout to "never" or use Android's *Stay awake*. |
 | No full-screen button | The browser has no full screen for web pages (iPhone), or the page already is full screen (opened from an iOS home-screen icon). On iPhone, use *Add to Home Screen*. |
-| Game not detected | SimHub must switch to the game (its current game shows in **Status**). Process detection for custom games does not work for programs running as administrator. |
+| Game not detected | SimHub must switch to the game (its current game shows at the top of the page). Process detection for custom games does not work for programs running as administrator. |
 | A dashboard is missing from the list, or in the wrong group | The list is read when SimHub opens the tab: reopen it (or restart SimHub) after adding dashboards or changing categories in Dash Studio. Overlays are never listed. |
 | "DevDogs Navigation Dash is not installed in SimHub" | Install and enable the DevDogs Navigation Dash plugin, or pick another dashboard for that state. |
 | "DevDogs Navigation Dash is not ready" | Navigation Dash is loading its map data; the smaller line gives its reason. The map appears by itself. |
