@@ -8,7 +8,8 @@
   <!-- Laid out like DevDogs.TruckSimulator's page (docs/adr/ADR-0012). Every change applies at once: there is no Save. -->
   <UserControl.Resources>
     <BooleanToVisibilityConverter x:Key="Visible" />
-    <!-- Paired buttons (Add/Remove, Export/Import) share one size. -->
+    <!-- Buttons in rows (Add/Remove, Export/Import, Check now) share one fixed size, so they match whatever their text
+         or state; the update notice's Install and Restart SimHub size to their text, as on Truck Simulator's page. -->
     <sys:Double x:Key="ButtonWidth">110</sys:Double>
     <sys:Double x:Key="ButtonHeight">30</sys:Double>
     <sys:Double x:Key="FieldHeight">28</sys:Double>
@@ -301,8 +302,10 @@
                     <TextBlock Grid.Row="4" VerticalAlignment="Center" Text="Devices and settings file"
                                ToolTip="Export writes every device and setting to a file; Import replaces them with a file's (it asks first)." />
                     <StackPanel Grid.Row="4" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                      <styles:SHButtonSecondary Content="Export…" Click="Export_Click" MinWidth="90" />
-                      <styles:SHButtonSecondary Content="Import…" Margin="12,0,0,0" Click="Import_Click" MinWidth="90" />
+                      <styles:SHButtonSecondary Content="Export…" Click="Export_Click"
+                                                Width="{StaticResource ButtonWidth}" Height="{StaticResource ButtonHeight}" />
+                      <styles:SHButtonSecondary Content="Import…" Margin="12,0,0,0" Click="Import_Click"
+                                                Width="{StaticResource ButtonWidth}" Height="{StaticResource ButtonHeight}" />
                     </StackPanel>
                   </Grid>
 
@@ -341,7 +344,8 @@
                                    ToolTip="Once per SimHub session, looks for a newer release of this plugin on GitHub and shows it here and above the tabs. It is installed only when you click Install." />
                         <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                           <styles:SHToggleCheckbox VerticalAlignment="Center" IsChecked="{Binding CheckForUpdates}" />
-                          <styles:SHButtonSecondary x:Name="CheckNowButton" Content="Check now" MinWidth="90" Margin="16,0,0,0"
+                          <styles:SHButtonSecondary x:Name="CheckNowButton" Content="Check now" Margin="16,0,0,0"
+                                                    Width="{StaticResource ButtonWidth}" Height="{StaticResource ButtonHeight}"
                                                     Click="CheckNowButton_Click" />
                         </StackPanel>
 
