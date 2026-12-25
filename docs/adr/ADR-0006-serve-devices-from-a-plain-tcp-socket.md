@@ -47,3 +47,8 @@ cannot connect to :8888 either, so the fix is the same for both.
 **Update (2026-10-24):** The default device port moved from 8889 to 8890. 8889 is SimHub's own HTTPS port
 (`SimHubWebHttpsPort` in `PluginsData\Common\DashStudioSettings_2.json`); taking it stopped SimHub's web
 server on a PC with HTTPS on. The server now refuses both of SimHub's web ports.
+
+**Update (2026-12-25):** The note above names the wrong file. SimHub keeps `SimHubWebPort`, `SimHubWebHttpsPort` and
+`SimHubWebHttpsEnabled` at the top level of `PluginsData\GlobalSimhubSettings.json` (checked on SimHub 9.13.15);
+`DashStudioSettings_2.json` has none of them. Up to 1.4.1 the plugin read the wrong file, so it always refused the
+defaults 8888 and 8889, whatever ports SimHub was set to. It now reads them from the right one.

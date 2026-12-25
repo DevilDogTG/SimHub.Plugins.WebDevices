@@ -94,7 +94,6 @@ public sealed class DashboardCatalogTests : IDisposable
         Dashboard("SimHub - FordGT", """{ "Category": "ETS2" }""");
         File.WriteAllText(Settings, """
             {
-              "SimHubWebPort": 8888,
               "DashParameters": {
                 "Simhub - FordGT": { "OverrideControls": false, "Category": "Generic" },
                 "Other": { "Category": "AIM" }

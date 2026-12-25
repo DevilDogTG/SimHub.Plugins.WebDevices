@@ -42,10 +42,10 @@ internal static class SimHubCatalog
     }
 
     /// <summary>
-    /// Returns the ports SimHub's own web server uses, read from its settings (SimHub's defaults if unreadable).
+    /// Returns the ports SimHub's own web server uses, read from its global settings (SimHub's defaults if unreadable).
     /// </summary>
     /// <returns>The ports.</returns>
-    public static SimHubPorts WebPorts() => SimHubPorts.Read(DashStudioSettingsFile);
+    public static SimHubPorts WebPorts() => SimHubPorts.Read(AppDomain.CurrentDomain.BaseDirectory);
 
     /// <summary>
     /// Returns the IPv4 address of the network adapter that has a default gateway, which is the one other
@@ -73,7 +73,7 @@ internal static class SimHubCatalog
         }
     }
 
-    /// <summary>Gets SimHub's dashboard settings file: web ports and the categories set in Dash Studio.</summary>
+    /// <summary>Gets SimHub's dashboard settings file, which holds the categories set in Dash Studio.</summary>
     private static string DashStudioSettingsFile =>
         Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "PluginsData", "Common", "DashStudioSettings_2.json");
 
