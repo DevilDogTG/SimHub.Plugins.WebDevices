@@ -10,7 +10,7 @@ automatically, by game and by what you are doing in it. Each device opens one fi
   (loading, main menu, paused) and while driving, with a default for games you have not set up.
 - **Instant, touch-free switching.** Changes are pushed to every device as they happen; game switches in
   SimHub do not disconnect anything.
-- **Works on old devices.** Tested design targets are an iPad mini 2 (iOS 12, Safari 12) and a Galaxy S8;
+- **Works on old devices.** Used on an iPad mini 2 (iOS 12, Safari 12) and a Galaxy Tab A 8.0 (2019);
   no app to install, just a browser.
 - **The DevDogs navigation map too.** With the DevDogs Navigation Dash plugin
   installed, pick **DevDogs Navigation Dash** for any state, such as ETS2 *Driving*, and the same device URL shows
@@ -126,7 +126,7 @@ or properties: the bar asks you to read what's new first.
 | Screen still turns off | The page plays a hidden black video to keep the screen on; some browsers refuse it (iOS Low Power Mode, Android data saver) until the page is tapped once outside the dashboard (the full-screen button will do). Otherwise set the device's screen timeout to "never" or use Android's *Stay awake*. |
 | No full-screen button | The browser has no full screen for web pages (iPhone), or the page already is full screen (opened from an iOS home-screen icon). On iPhone, use *Add to Home Screen*. |
 | Game not detected | SimHub must switch to the game (its current game shows at the top of the page). Process detection for custom games does not work for programs running as administrator. |
-| A dashboard is missing from the list, or in the wrong group | The list is read when SimHub opens the tab: reopen it (or restart SimHub) after adding dashboards or changing categories in Dash Studio. Overlays are never listed. |
+| A dashboard is missing from the list, or in the wrong group | The list is read again each time the page is shown and each time SimHub's window gets the focus: click another window, then SimHub's. Overlays, and dashboards made for one kind of device, are never listed. |
 | "DevDogs Navigation Dash is not installed in SimHub" | Install and enable the DevDogs Navigation Dash plugin, or pick another dashboard for that state. |
 | "DevDogs Navigation Dash is not ready" | Navigation Dash is loading its map data; the smaller line gives its reason. The map appears by itself. |
 | Map shows "device not supported" | The device's browser has no WebGL 2 (see [Navigation Dash on a device](#navigation-dash-on-a-device)); use a SimHub dashboard on it. |

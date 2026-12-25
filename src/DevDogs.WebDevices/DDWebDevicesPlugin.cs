@@ -261,8 +261,8 @@ public class DDWebDevicesPlugin : IPlugin, IDataPlugin, IWPFSettingsV2
 
     /// <summary>
     /// Called by SimHub when this instance ends: on every game switch and on exit. The shared host keeps
-    /// running for the next instance. Settings are saved only by the settings tab's Save button, never here,
-    /// so an unchanged copy can never overwrite newer settings.
+    /// running for the next instance. Settings are saved only when they are changed on the settings page, never
+    /// here, so an unchanged copy can never overwrite newer settings.
     /// </summary>
     /// <param name="pluginManager">The SimHub plugin manager.</param>
     public void End(PluginManager pluginManager)
