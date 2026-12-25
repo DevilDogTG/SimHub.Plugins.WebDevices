@@ -10,6 +10,7 @@ All notable changes to this project are documented here. The format follows
 - **The port check** reads SimHub's web and HTTPS ports from the file SimHub keeps them in. Until now it always worked
   with the defaults 8888 and 8889: if you had moved SimHub's ports, the plugin did not refuse the new ones and still
   refused the old ones.
+- The install text in the release zip no longer says to click **Save**; there is no such button since 1.4.0.
 
 ## [1.4.1] - 2026-12-10
 

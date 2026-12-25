@@ -84,7 +84,7 @@ DevDogs Web Devices $Version
 2. Copy DevDogs.WebDevices.dll and DevDogs.WebDevices.Core.dll (and the .pdb files, optional) into the
    SimHub folder, usually C:\Program Files (x86)\SimHub.
 3. Start SimHub and enable "DevDogs Web Devices" when asked.
-4. Open "Web Devices" in SimHub's left menu, add a device, pick dashboards, click Save.
+4. Open "Web Devices" in SimHub's left menu, add a device and pick its dashboards. Every change applies at once.
 5. On the device, open the URL shown under "Open on device".
 
 From 1.4.0 on, the Web Devices page offers newer versions itself (Install, then Restart SimHub);
