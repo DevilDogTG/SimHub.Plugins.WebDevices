@@ -17,17 +17,17 @@ public sealed record SimHubPorts(int WebPort, int HttpsPort)
     public static SimHubPorts Default { get; } = new(8888, 8889);
 
     /// <summary>
-    /// Reads the ports from SimHub's <c>PluginsData\Common\DashStudioSettings_2.json</c>. Never throws: a
+    /// Reads the ports from SimHub's global settings, <c>PluginsData\GlobalSimhubSettings.json</c>. Never throws: a
     /// missing or unreadable file, or a missing or invalid value, gives SimHub's default for that port.
     /// </summary>
-    /// <param name="settingsFile">The path of SimHub's dashboard settings file.</param>
+    /// <param name="simHubFolder">The folder SimHub runs from.</param>
     /// <returns>The ports.</returns>
-    public static SimHubPorts Read(string settingsFile)
+    public static SimHubPorts Read(string simHubFolder)
     {
         JObject settings;
         try
         {
-            settings = JObject.Parse(File.ReadAllText(settingsFile));
+            settings = JObject.Parse(File.ReadAllText(Path.Combine(simHubFolder, "PluginsData", "GlobalSimhubSettings.json")));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
@@ -56,6 +56,14 @@ public sealed record SimHubPorts(int WebPort, int HttpsPort)
             : null;
     }
 
+    /// <summary>
+    /// Returns the port stored under <paramref name="name"/>. Json.NET holds an integer as a <see langword="long"/>, or
+    /// as a BigInteger when it is larger, so it is checked before it is cast: a cast alone would throw.
+    /// </summary>
+    /// <param name="settings">SimHub's settings.</param>
+    /// <param name="name">The setting's name.</param>
+    /// <param name="fallback">The port to use when the setting is missing or not a valid port.</param>
+    /// <returns>The port.</returns>
     private static int PortOrDefault(JObject settings, string name, int fallback) =>
-        settings[name] is { Type: JTokenType.Integer } token && (int)token is > 0 and <= 65535 ? (int)token : fallback;
+        settings[name] is JValue { Value: long port } && port is > 0 and <= 65535 ? (int)port : fallback;
 }

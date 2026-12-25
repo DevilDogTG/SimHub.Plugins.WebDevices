@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- **The port check** reads SimHub's web and HTTPS ports from the file SimHub keeps them in. Until now it always worked
+  with the defaults 8888 and 8889: if you had moved SimHub's ports, the plugin did not refuse the new ones and still
+  refused the old ones.
+
 ## [1.4.1] - 2026-12-10
 
 ### Changed
